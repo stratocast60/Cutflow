@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CutFlow v2.2 — Saw-Aware Woodworking Cut Planner &amp; Production Runner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="top-sticky-shell no-print">
+  <!-- ISOLATED TUTORIAL / TEST MODE SANDBOX BANNER -->
+  <div id="testModeBanner" class="test-mode-banner" style="display:none;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="badge amber" style="background:#fef3c7;color:#92400e;">SANDBOX ACTIVE</span>
+      <strong>Tutorial / Test Mode</strong>
+      <span style="opacity:0.92;font-size:12.5px;">Loaded with generic shop tools, sample stock &amp; 4 staggered sample projects (Wall Shelf, Hardwood Box, 2-Drawer Cabinet &amp; Completed Build) — your real database is untouched.</span>
+    </div>
+    <div class="toolbar-row">
+      <button class="btn btn-sm btn-primary" onclick="startGuidedTour('full_tutorial')">▶ Guided Walkthrough</button>
+      <button class="btn btn-sm btn-dark" onclick="resetTestModeSandbox()" title="Restore all 4 sample projects &amp; stock to their clean starting state">↺ Reset Sandbox</button>
+      <button class="btn btn-sm btn-danger" onclick="exitTestMode()">✕ Exit Test Mode</button>
+    </div>
+  </div>
+
+  <!-- DECLUTTERED TOP HEADER BAR -->
+  <header class="app-header">
+    <div class="header-group-left">
+      <div class="brand" onclick="returnToWorkflow()" style="cursor:pointer;" title="Return to active project workflow">
+        <div class="brand-mark" aria-hidden="true">CF</div>
+        <div>
+          <h1>CutFlow <span class="ver-tag">v2.2</span></h1>
+          <span class="sub">Woodworking Cut Planner &amp; Production Runner</span>
+        </div>
+      </div>
+
+      <div class="header-project-bar">
+        <select id="projectSwitcher" title="Switch Active Project" onchange="switchActiveProject(this.value)"></select>
+        <button class="btn btn-dark btn-sm" onclick="openProjectsModal()" title="New, Import, Export, Share &amp; Completed Builds">Projects</button>
+      </div>
+    </div>
+
+    <!-- BACKGROUND SHOP SETUP (SEPARATED FROM 4-STEP PROJECT WORKFLOW) -->
+    <div class="header-bg-nav" aria-label="Shop Background Setup">
+      <button class="bg-nav-btn" id="navBtnStock" data-tab="tab-inventory" onclick="openBackgroundView('tab-inventory')">
+        Stock Manager <span class="badge" id="badgeStock">0</span>
+      </button>
+      <button class="bg-nav-btn" id="navBtnShop" data-tab="tab-shop" onclick="openBackgroundView('tab-shop')">
+        My Shop
+      </button>
+    </div>
+
+    <!-- COMPACT RIGHT UTILITIES -->
+    <div class="header-actions">
+      <button class="btn btn-dark btn-sm" id="testModeBtn" onclick="toggleTestMode()" title="Try sample shop &amp; tutorial without touching your real data">Tutorial Mode</button>
+      <button class="btn btn-primary btn-sm" onclick="openPrintModal()" title="Print Shop Sheets &amp; Labels">Print</button>
+      <button class="btn btn-dark btn-sm" onclick="openHelpModal()" title="Help, Reference &amp; Guided Walkthroughs">? Help</button>
+      <button class="btn btn-dark btn-sm settings-btn" onclick="openSettingsModal()" title="Units, Dark/Tablet Mode, Drive Sync &amp; Backup/Restore">
+        <span class="sync-dot" id="syncDot"></span>
+        <span>⚙ Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- DEDICATED 4-STEP GATED PROJECT WORKFLOW BAR -->
+  <nav class="workflow-bar" id="workflowNavBar" aria-label="Project Workflow">
+    <button class="wf-step active" data-tab="tab-project" onclick="switchWorkflowStep('tab-project')">
+      <span class="wf-num">1</span>
+      <span class="wf-label">Project Planner</span>
+      <span class="badge blue" id="badgeParts">0</span>
+      <span class="badge red" id="badgeShortage" style="display:none;">0 Short</span>
+    </button>
+    <span class="wf-arrow" aria-hidden="true">→</span>
+
+    <button class="wf-step locked" data-tab="tab-diagrams" onclick="switchWorkflowStep('tab-diagrams')">
+      <span class="wf-num">2</span>
+      <span class="wf-label">Cut Layout</span>
+      <span class="wf-lock-icon" id="lockIconLayout">🔒</span>
+      <span class="badge green" id="badgeBoards" style="display:none;">0</span>
+    </button>
+    <span class="wf-arrow" aria-hidden="true">→</span>
+
+    <button class="wf-step locked" data-tab="tab-cutlist" onclick="switchWorkflowStep('tab-cutlist')">
+      <span class="wf-num">3</span>
+      <span class="wf-label">Cut List</span>
+      <span class="wf-lock-icon" id="lockIconCutlist">🔒</span>
+      <span class="badge amber" id="badgeCuts" style="display:none;">0</span>
+    </button>
+    <span class="wf-arrow" aria-hidden="true">→</span>
+
+    <button class="wf-step locked" data-tab="tab-production" onclick="switchWorkflowStep('tab-production')">
+      <span class="wf-num">4</span>
+      <span class="wf-label">Production Mode</span>
+      <span class="wf-lock-icon" id="lockIconProd">🔒</span>
+      <span class="badge purple" id="badgeProdStatus" style="display:none;">Ready</span>
+    </button>
+    <span class="wf-arrow" aria-hidden="true">→</span>
+
+    <button class="wf-step locked" data-tab="tab-finished" onclick="switchWorkflowStep('tab-finished')">
+      <span class="wf-num">5</span>
+      <span class="wf-label">Finished Goods</span>
+      <span class="wf-lock-icon" id="lockIconFinished">🔒</span>
+      <span class="badge green" id="badgeFinished" style="display:none;">0</span>
+    </button>
+  </nav>
+</div>
+
+<main class="no-print">
+  <!-- ==================== STEP 1: PROJECT PLANNER ==================== -->
+  <section id="tab-project" class="tab-panel active">
+
+    <!-- EMPTY-START WELCOME CARD (Live Setup Checklist until first part is added) -->
+    <div id="emptyWelcomeCard" class="card welcome-card" style="display:none;">
+      <div class="card-header">
+        <div>
+          <h2 style="margin:0;">Welcome to CutFlow — Clean Workspace Ready</h2>
+          <span class="muted-sm">Your database starts empty so only your real shop tools, storage locations, stock, and projects are saved.</span>
+        </div>
+        <button class="btn btn-primary" onclick="enterTestMode(true)">▶ Launch Tutorial / Test Mode (Safe Sandbox)</button>
+      </div>
+      <div class="grid-3">
+        <div class="sub-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="sub-panel-title" style="margin:0;">1. Configure My Shop</span>
+            <span class="badge" id="welcomeShopStatus">Not Set</span>
+          </div>
+          <p class="muted-sm" style="margin:0 0 10px;">Enable your saws, set Track Rail Width, and configure blade racks (24T Rip, 80T Finish, etc.) in <strong>My Shop</strong>.</p>
+          <button class="btn btn-sm" onclick="openBackgroundView('tab-shop')">Open My Shop →</button>
+        </div>
+        <div class="sub-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="sub-panel-title" style="margin:0;">2. Add Locations &amp; Stock</span>
+            <span class="badge" id="welcomeStockStatus">0 Items</span>
+          </div>
+          <p class="muted-sm" style="margin:0 0 10px;">Create your shop racks/carts, add stock from the Wood &amp; Sheet Catalog, and draw 3-tier inclusions visually.</p>
+          <div class="toolbar-row">
+            <button class="btn btn-sm" onclick="openBackgroundView('tab-inventory')">Open Stock Manager →</button>
+            <button class="btn btn-sm" onclick="openBackgroundView('tab-inventory');openStockModal()">+ Add Stock</button>
+          </div>
+        </div>
+        <div class="sub-panel">
+          <div class="sub-panel-title">Want to Try Everything First?</div>
+          <p class="muted-sm" style="margin:0 0 10px;">Tutorial Mode loads generic tools, sample locations &amp; stock, and 4 staggered builds (Shelf, Box, 2-Drawer Cabinet &amp; Completed Build) with a guided walkthrough.</p>
+          <button class="btn btn-sm btn-primary" onclick="enterTestMode(true)">Try Tutorial Mode</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="projectSetupCard">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Step 1 — Project Planner</h2>
+          <span class="badge blue" id="projectStatusBadge">Planning</span>
+          <span id="snapshotLockBadge" class="badge purple" style="display:none;">Production Locked</span>
+        </div>
+        <div class="toolbar-row">
+          <input type="text" id="projectNameInput" placeholder="Project Name..." style="width:220px;" onchange="updateProjectMeta()" />
+          <button class="btn btn-sm" id="reserveStockBtn" onclick="toggleReserveProjectStock()">Reserve Assigned Stock</button>
+          <button class="btn btn-sm btn-danger" id="clearProjectBtn" onclick="openClearProjectModal()">Clear Project</button>
+          <button class="btn btn-sm btn-warn" id="unlockSnapshotBtn" style="display:none;" onclick="unlockProductionSnapshot()">Unlock &amp; Edit Project</button>
+          <button class="btn btn-primary" id="runOptimizerBtn" onclick="runOptimizer(true)">Optimize &amp; Open Cut Layout →</button>
+        </div>
+      </div>
+
+      <div class="progress-bar-wrap" style="margin-bottom:14px;">
+        <div class="progress-track"><div class="progress-fill" id="projectProgressFill" style="width:0%"></div></div>
+        <span class="progress-text" id="projectProgressText">0% complete (0 / 0 steps)</span>
+      </div>
+
+      <div class="grid-4">
+        <div>
+          <label>Stock Sourcing Mode <span class="help-q" data-help="sourcingMode">?</span></label>
+          <select id="sourcingMode" onchange="updateSourcingUI()">
+            <option value="all">All Available Stock (Auto-Source)</option>
+            <option value="specific">Select Specific Boards / Sheets</option>
+          </select>
+        </div>
+        <div>
+          <label>Keeper Offcut Min (W × L) <span class="help-q" data-help="keeperMin">?</span></label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="keeperMinW" class="dim-input" value="6" onchange="updateProjectMeta()" placeholder="Min W" />
+            <input type="text" id="keeperMinL" class="dim-input" value="12" onchange="updateProjectMeta()" placeholder="Min L" />
+          </div>
+        </div>
+        <div>
+          <label>Hardwood Milling Oversize <span class="help-q" data-help="millingOversize">?</span></label>
+          <label class="inline-check" style="margin-top:6px;">
+            <input type="checkbox" id="millingOversizeEnabled" onchange="updateProjectMeta()" />
+            Add Rough Margin (+1/4" W, +2" L)
+          </label>
+        </div>
+        <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;">
+          <label class="inline-check">
+            <input type="checkbox" id="useOffcutsFirst" checked onchange="updateProjectMeta()" />
+            Prioritize Keeper Offcuts First <span class="help-q" data-help="useOffcutsFirst">?</span>
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="trackRoughMargin" onchange="updateProjectMeta()" />
+            Track Saw Rough Cut (+1/4") <span class="help-q" data-help="trackRoughMargin">?</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="specificStockSelector" class="sub-panel" style="display:none;margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+          <strong>Check specific boards/sheets from your Stock Manager:</strong>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="specificFilter" placeholder="Filter ID, species, grade..." style="width:190px;" oninput="renderSpecificStockList()" />
+            <button class="btn btn-sm" onclick="selectAllSpecific(true)">Select All</button>
+            <button class="btn btn-sm" onclick="selectAllSpecific(false)">Clear</button>
+          </div>
+        </div>
+        <div id="specificStockList" class="scroll-list"></div>
+      </div>
+    </div>
+
+    <!-- ADD FINISHED PART FORM -->
+    <div class="card" id="addPartCard">
+      <div class="card-header">
+        <div>
+          <h3 style="margin:0;">Add Finished Part</h3>
+          <span class="muted-sm" id="partUnitsHint">Numbers &amp; fractions only (e.g. <code>18 3/16</code>, <code>3/4</code>, or decimals). Change Imperial / Metric anytime in <strong>⚙ Settings</strong>.</span>
+        </div>
+        <button class="btn btn-sm" onclick="resetPartForm()">Reset Form</button>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:10px;">
+        <div>
+          <label>Part Label (Designator) <span class="help-q" data-help="partDesig">?</span></label>
+          <input type="text" id="partDesig" placeholder="e.g. T1, R3, A1" />
+        </div>
+        <div>
+          <label>Part Description <span class="help-q" data-help="partDesc">?</span></label>
+          <input type="text" id="partDesc" placeholder="e.g. Top Shelf, Left Side Panel" />
+        </div>
+        <div>
+          <label>Material Source <span class="help-q" data-help="partMaterialMode">?</span></label>
+          <select id="partMaterialMode" onchange="togglePartMaterialMode()">
+            <option value="inventory">From Stock Manager</option>
+            <option value="planned">Planned Material (Catalog — Not Owned Yet)</option>
+          </select>
+        </div>
+        <div id="partInvMatWrap">
+          <label>Species &amp; Grade <span class="help-q" data-help="partMaterial">?</span></label>
+          <select id="partMaterial" onchange="populateThicknessOptions()"></select>
+        </div>
+      </div>
+
+      <!-- Planned Material Inputs (Powered by Wood & Material Catalog) -->
+      <div id="partPlannedMatWrap" class="sub-panel" style="display:none;margin-bottom:10px;">
+        <div class="grid-4">
+          <div>
+            <label>Planned Material (Catalog)</label>
+            <select id="partPlannedCatalog" onchange="onPlannedCatalogChange()"></select>
+          </div>
+          <div id="partPlannedCustomWrap" style="display:none;">
+            <label>Custom Material Name</label>
+            <input type="text" id="partPlannedSpecies" placeholder="e.g. Spalted Elm" />
+          </div>
+          <div>
+            <label>Grade / Spec</label>
+            <input type="text" id="partPlannedGrade" placeholder="e.g. FAS, BB/BB, BCD" />
+          </div>
+          <div>
+            <label>Finished Thickness</label>
+            <input type="text" id="partPlannedThick" class="dim-input" value="3/4" placeholder="e.g. 3/4" />
+          </div>
+        </div>
+        <input type="hidden" id="partPlannedStockType" value="solid" />
+      </div>
+
+      <div class="grid-4" style="margin-bottom:10px;">
+        <div id="partInvThickWrap">
+          <label>Finished Thickness <span class="help-q" data-help="partThickness">?</span></label>
+          <select id="partThickness"></select>
+        </div>
+        <div>
+          <label>With Grain (Finished Length) ⇄ <span class="help-q" data-help="partLength">?</span></label>
+          <input type="text" id="partLength" class="dim-input" placeholder="e.g. 48" />
+        </div>
+        <div>
+          <label>Across Grain (Finished Width) ⇅ <span class="help-q" data-help="partWidth">?</span></label>
+          <input type="text" id="partWidth" class="dim-input" placeholder="e.g. 16" />
+        </div>
+        <div class="grid-2-tight">
+          <div>
+            <label>Qty</label>
+            <input type="number" id="partQty" value="1" min="1" step="1" />
+          </div>
+          <div>
+            <label>Pin Stock <span class="help-q" data-help="partPinBoard">?</span></label>
+            <select id="partPinBoard"><option value="">Auto</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:12px;">
+        <div>
+          <label>Grain-Match Group <span class="help-q" data-help="grainGroup">?</span></label>
+          <div style="display:flex;gap:6px;">
+            <select id="partGrainGroup">
+              <option value="">None (Independent)</option>
+              <option value="G1">Grain Group 1</option>
+              <option value="G2">Grain Group 2</option>
+              <option value="G3">Grain Group 3</option>
+              <option value="G4">Grain Group 4</option>
+            </select>
+            <select id="partGrainMatchDir" title="Grain flow direction">
+              <option value="end">End-to-End (Horizontal)</option>
+              <option value="side">Side-by-Side (Vertical)</option>
+            </select>
+          </div>
+        </div>
+        <div style="grid-column:span 2;">
+          <label>Optional Shop Notes (printed on Master Parts Key)</label>
+          <input type="text" id="partNotes" placeholder="e.g. Show best figure on top, match grain to R3..." />
+        </div>
+      </div>
+
+      <!-- COMPOSITE & PANEL TOGGLES -->
+      <div class="composite-toggle-bar">
+        <label class="pill-toggle">
+          <input type="checkbox" id="partGluedPanel" onchange="togglePanelOptions()" />
+          <span>Glued Multi-Board Panel (Tabletop / Desktop)</span>
+          <span class="help-q" data-help="gluedPanel">?</span>
+        </label>
+        <label class="pill-toggle">
+          <input type="checkbox" id="partEdgeTrimEnabled" onchange="toggleEdgeTrimOptions()" />
+          <span>Add Edge Trim / Banding (e.g. Walnut Front Edge)</span>
+          <span class="help-q" data-help="edgeTrim">?</span>
+        </label>
+        <label class="pill-toggle">
+          <input type="checkbox" id="partSurfaceEnabled" onchange="toggleSurfaceOptions()" />
+          <span>Add Surface Covering (Laminate / Veneer)</span>
+          <span class="help-q" data-help="surfaceCovering">?</span>
+        </label>
+      </div>
+
+      <!-- 1. GLUED PANEL OPTIONS -->
+      <div id="gluedPanelOptions" class="sub-panel accent-purple" style="display:none;margin-top:10px;">
+        <div class="sub-panel-title">Multi-Board Glued Panel Options</div>
+        <div class="grid-4">
+          <div>
+            <label>Strip Width Strategy <span class="help-q" data-help="panelWidthMode">?</span></label>
+            <select id="panelWidthMode">
+              <option value="max">Max Available Width (Min Glue Lines)</option>
+              <option value="equal">Equal-Width Staves (Symmetrical)</option>
+            </select>
+          </div>
+          <div>
+            <label>Glue-Edge Jointing <span class="help-q" data-help="panelJointerRule">?</span></label>
+            <select id="panelJointerRule">
+              <option value="auto">Auto by Saw (Table/Track = Ready; Bandsaw = Joint)</option>
+              <option value="always">Always Joint Glue Edges</option>
+              <option value="skip">Skip Jointing (Ready Off Saw)</option>
+            </select>
+          </div>
+          <div>
+            <label>Rough Length Extra (End Trim)</label>
+            <input type="text" id="panelRoughLenExtra" class="dim-input" data-allow-zero="true" value="2" placeholder="e.g. 2" />
+          </div>
+          <div>
+            <label>Width Final-Trim Extra</label>
+            <input type="text" id="panelTrimWidthExtra" class="dim-input" data-allow-zero="true" value="1/2" placeholder="e.g. 1/2" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. EDGE TRIM / BANDING OPTIONS -->
+      <div id="edgeTrimOptions" class="sub-panel accent-amber" style="display:none;margin-top:10px;">
+        <div class="sub-panel-title">Edge Trim &amp; Banding Configuration</div>
+        <div class="grid-4" style="margin-bottom:8px;">
+          <div>
+            <label>Apply to Edges</label>
+            <div class="edge-cb-row">
+              <label class="inline-check"><input type="checkbox" id="edgeFront" checked /> Front</label>
+              <label class="inline-check"><input type="checkbox" id="edgeBack" /> Back</label>
+              <label class="inline-check"><input type="checkbox" id="edgeLeft" /> Left</label>
+              <label class="inline-check"><input type="checkbox" id="edgeRight" /> Right</label>
+            </div>
+          </div>
+          <div>
+            <label>Trim Type <span class="help-q" data-help="edgeTrimType">?</span></label>
+            <select id="edgeTrimType" onchange="populateEdgeTrimMaterials()">
+              <option value="solid">Solid Wood Trim (Hand Flush-Cut)</option>
+              <option value="banding">Thin Edge Banding Roll (Linear Length)</option>
+            </select>
+          </div>
+          <div>
+            <label>Trim Stock Material</label>
+            <select id="edgeTrimMaterial"></select>
+          </div>
+          <div>
+            <label>When to Apply Trim <span class="help-q" data-help="edgeTrimSequence">?</span></label>
+            <select id="edgeTrimSequence">
+              <option value="before_laminate">Before Laminate/Veneer (Laminate Covers Seam)</option>
+              <option value="after_laminate">After Laminate/Veneer (Wood Covers Edge)</option>
+              <option value="after_crosscut">After Final Crosscutting</option>
+            </select>
+          </div>
+        </div>
+        <div id="solidTrimDimsRow" class="grid-4">
+          <div>
+            <label>Finished Trim Depth (Thick) <span class="help-q" data-help="edgeTrimThick">?</span></label>
+            <input type="text" id="edgeTrimThick" class="dim-input" value="1/2" placeholder="e.g. 1/2" />
+          </div>
+          <div>
+            <label>Proud Overhang (Face Flush-Cut) <span class="help-q" data-help="edgeTrimProud">?</span></label>
+            <input type="text" id="edgeTrimProudThick" class="dim-input" data-allow-zero="true" value="1/16" placeholder="e.g. 1/16" />
+          </div>
+          <div>
+            <label>Extra Length (Hand Trim Ends)</label>
+            <input type="text" id="edgeTrimExtraLen" class="dim-input" data-allow-zero="true" value="1/2" placeholder="e.g. 1/2" />
+          </div>
+          <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+            <label class="inline-check">
+              <input type="checkbox" id="edgeTrimDeductCore" checked />
+              Deduct Trim from Substrate Core <span class="help-q" data-help="edgeTrimDeduct">?</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. SURFACE COVERING (LAMINATE / VENEER) OPTIONS -->
+      <div id="surfaceOptions" class="sub-panel accent-blue" style="display:none;margin-top:10px;">
+        <div class="sub-panel-title">Laminate / Veneer Surface Covering</div>
+        <div class="grid-3">
+          <div>
+            <label>Covered Face(s)</label>
+            <select id="surfaceFaces" onchange="checkSurfaceBalanceWarning()">
+              <option value="top">Top Face Only</option>
+              <option value="both">Both Faces (Top + Backer)</option>
+              <option value="bottom">Bottom Face Only</option>
+            </select>
+          </div>
+          <div>
+            <label>Laminate / Veneer Stock</label>
+            <select id="surfaceMaterial"></select>
+          </div>
+          <div>
+            <label>Flush-Trim Overhang PER SIDE <span class="help-q" data-help="surfaceOverhang">?</span></label>
+            <input type="text" id="surfaceOverhangPerSide" class="dim-input" data-allow-zero="true" value="1/2" placeholder="1/2&quot; per side" />
+          </div>
+        </div>
+        <div id="surfaceBalanceWarn" class="alert alert-warn" style="margin-top:8px;margin-bottom:0;font-size:12px;">
+          Tip: Applying laminate or veneer to only one face of a large panel can cause bowing over time. Consider adding a backer sheet on the opposite face.
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button class="btn btn-primary" onclick="addPart()">+ Add Part to Project</button>
+      </div>
+    </div>
+
+    <!-- NEEDED PARTS LIST -->
+    <div class="card">
+      <div class="card-header">
+        <h3 style="margin:0;">Project Parts List (Master Key)</h3>
+        <div class="toolbar-row">
+          <button class="btn btn-sm" onclick="printMasterPartsKeyOnly()">Print Master Parts Key</button>
+          <button class="btn btn-primary btn-sm" onclick="runOptimizer(true)">Optimize &amp; Open Cut Layout →</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Desig.</th>
+              <th>Description &amp; Notes</th>
+              <th>Material &amp; Grain</th>
+              <th>Finished Size (T × L × W)</th>
+              <th>Core Cut Size</th>
+              <th>Qty</th>
+              <th>Composite / Options</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="partsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SHORTAGE / SHOPPING LIST & BOARD-FOOT COST SUMMARY -->
+    <div class="grid-2">
+      <div class="card" id="shoppingListCard">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 style="margin:0;">Stock Shortage &amp; Shopping List <span class="help-q" data-help="shoppingList">?</span></h3>
+            <span class="badge green" id="shoppingStatusBadge">All In Stock</span>
+          </div>
+          <div class="toolbar-row" id="shoppingListActions" style="display:none;">
+            <button class="btn btn-sm" onclick="printShoppingListOnly()">🖨 Print List</button>
+            <button class="btn btn-sm btn-primary" onclick="openSendToPhoneModal()">📱 Send to Phone</button>
+          </div>
+        </div>
+        <div id="shoppingListContainer">
+          <div class="muted-sm">Run the optimizer to check stock availability and generate a store shopping list for any missing boards, sheets, laminate, veneer, or banding.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin:0;">Board-Foot &amp; Cost Summary</h3>
+        </div>
+        <div id="projectCostSummary">
+          <div class="muted-sm">Board feet (BF), sheet counts, edge banding length, and estimated material cost will appear after optimizing.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 2: CUT LAYOUT ==================== -->
+  <section id="tab-diagrams" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 style="margin:0;">Step 2 — Cut Layout</h2>
+          <span class="muted-sm">Drag parts around inclusions, reorder glued-panel staves, or click any numbered cut circle to override saw &amp; blade. Accept the layout to generate your Cut List.</span>
+        </div>
+        <div class="toolbar-row">
+          <button class="btn btn-sm" id="undoBtn" onclick="undoLayout()" disabled title="Undo (Ctrl+Z)">↶ Undo</button>
+          <button class="btn btn-sm" id="redoBtn" onclick="redoLayout()" disabled title="Redo (Ctrl+Y)">↷ Redo</button>
+          <button class="btn btn-sm" onclick="runOptimizer(false)">Re-Optimize Auto Layout</button>
+          <button class="btn btn-success" id="acceptLayoutBtn" onclick="acceptCutLayout()">✓ Accept Cut Layout &amp; Generate Cut List →</button>
+        </div>
+      </div>
+      <div id="layoutGateBanner"></div>
+      <div class="grid-4" id="summaryStats"></div>
+    </div>
+
+    <div id="optimizerAlerts"></div>
+
+    <div class="legend">
+      <div class="legend-group">
+        <span class="legend-group-title">Saw Cuts (click # to override):</span>
+        <span class="legend-item"><span class="legend-line" style="border-color:var(--track-color);"></span> Track Saw</span>
+        <span class="legend-item"><span class="legend-line" style="border-color:var(--table-color);border-top-style:dashed;"></span> Table Saw</span>
+        <span class="legend-item"><span class="legend-line" style="border-color:var(--miter-color);border-top-style:dotted;"></span> Miter Saw</span>
+        <span class="legend-item"><span class="legend-line" style="border-color:var(--band-color);border-top-style:dashdot;"></span> Bandsaw</span>
+      </div>
+      <div class="legend-divider"></div>
+      <div class="legend-group">
+        <span class="legend-group-title">Inclusions (drag or click):</span>
+        <span class="legend-item"><span class="swatch swatch-ka-avoid"></span> Tier 1: Avoid Completely</span>
+        <span class="legend-item"><span class="swatch swatch-ka-nocut"></span> Tier 2: OK Inside / No Cut</span>
+        <span class="legend-item"><span class="swatch swatch-ka-ok"></span> Tier 3: Cosmetic OK</span>
+      </div>
+      <div class="legend-divider"></div>
+      <div class="legend-group">
+        <span class="legend-group-title">Remnants (click to toggle):</span>
+        <span class="legend-item"><span class="swatch swatch-keeper"></span> Keeper Offcut</span>
+        <span class="legend-item"><span class="swatch swatch-scrap"></span> Scrap</span>
+      </div>
+    </div>
+
+    <div id="panelGlueUpPreviews"></div>
+    <div id="diagramsContainer"></div>
+  </section>
+
+  <!-- ==================== STEP 3: CUT LIST ==================== -->
+  <section id="tab-cutlist" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 id="cutlistProjectTitle" style="margin:0;">Step 3 — Cut List</h2>
+          <span class="muted-sm">Starts with your Pull-from-Rack checklist, then groups cuts by Saw → Blade → Fence/Stop Setting with unambiguous orientation &amp; rail placement.</span>
+        </div>
+        <div class="toolbar-row">
+          <button class="btn btn-sm" onclick="switchWorkflowStep('tab-diagrams')">← Back to Cut Layout</button>
+          <button class="btn btn-sm" onclick="resetCompletedCuts()">Uncheck All</button>
+          <button class="btn btn-sm" onclick="printPartLabelsOnly()">Print Part Labels</button>
+          <button class="btn btn-sm" onclick="openPrintModal()">Print Shop Sheet...</button>
+          <button class="btn btn-primary" id="pushToProdBtn" onclick="finalizeAndPushToProduction()">🔒 Finalize &amp; Push to Production →</button>
+        </div>
+      </div>
+    </div>
+    <div id="batchedCutListContainer"></div>
+  </section>
+
+  <!-- ==================== STEP 4: PRODUCTION MODE ==================== -->
+  <section id="tab-production" class="tab-panel">
+    <div id="prodLaunchView" class="card">
+      <div class="card-header">
+        <h2 style="margin:0;">Step 4 — Production Mode (Shop Runner)</h2>
+        <span class="badge purple" id="prodLaunchStatusBadge">Locked</span>
+      </div>
+      <div id="prodLaunchBody"></div>
+    </div>
+
+    <!-- Active Step Runner with Piece-in-Hand Tracking -->
+    <div id="prodRunnerView" style="display:none;">
+      <div class="prod-topbar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong id="prodProjectNameTitle" style="font-size:16px;"></strong>
+          <span class="badge purple" id="prodStepCounter">Step 1 of 10</span>
+          <span class="badge green" id="prodFenceLockBadge" style="display:none;">KEEP FENCE LOCKED</span>
+          <span class="badge amber" id="prodBladeChangeBadge" style="display:none;">🔧 BLADE CHANGE</span>
+        </div>
+        <div class="toolbar-row">
+          <button class="btn btn-sm" id="prodWakeLockBtn" onclick="toggleWakeLock()">Keep Screen Awake: OFF</button>
+          <button class="btn btn-warn btn-sm" onclick="pauseProduction()">⏸ Pause Production</button>
+        </div>
+      </div>
+
+      <div class="progress-bar-wrap" style="margin-bottom:14px;">
+        <div class="progress-track"><div class="progress-fill" id="prodProgressFill" style="width:0%"></div></div>
+        <span class="progress-text" id="prodProgressText">0 / 0 steps</span>
+      </div>
+
+      <div class="prod-tool-banner" id="prodToolBanner"></div>
+      <div id="prodSafetyBanner" class="alert alert-warn" style="display:none;"></div>
+
+      <div class="grid-prod">
+        <div>
+          <!-- ZOOMED PIECE-IN-HAND PREVIEW -->
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+              <div>
+                <span class="badge blue" id="prodPieceInHandBadge">PIECE IN HAND</span>
+                <strong id="prodVisualTitle" style="margin-left:6px;">Piece-in-Hand Cut Alignment</strong>
+              </div>
+              <span class="muted-sm" id="prodStripSubtitle"></span>
+            </div>
+            <div class="svg-wrap" id="prodSvgWrap"></div>
+            <div id="prodSplitResultBox" class="split-result-box" style="display:none;margin-top:10px;"></div>
+          </div>
+
+          <!-- ON THE WORKBENCH: LIVE CUT-DOWN PIECES TRAY -->
+          <div class="card" id="prodWorkbenchTrayCard" style="margin-bottom:0;">
+            <div class="card-header" style="margin-bottom:8px;padding-bottom:6px;">
+              <strong style="font-size:13.5px;">On the Workbench — Cut-Down Stock Pieces Waiting for Later Steps <span class="help-q" data-help="workbenchTray">?</span></strong>
+              <span class="badge" id="prodWorkbenchCount">0 pieces</span>
+            </div>
+            <div id="prodWorkbenchTray" class="workbench-tray">
+              <span class="muted-sm">No cut-down sub-pieces waiting on the bench yet.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="prod-side-col">
+          <!-- MINI ORIGIN MAP THUMBNAIL -->
+          <div class="card" id="prodOriginMapCard" style="margin-bottom:12px;display:none;">
+            <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:6px;">ORIGIN SHEET MAP (WHERE THIS PIECE CAME FROM)</div>
+            <div id="prodOriginMapWrap"></div>
+          </div>
+
+          <div class="card" id="prodTapeRulerCard" style="margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;">TAPE MEASURE CHECK</div>
+            <div id="prodTapeRuler"></div>
+          </div>
+
+          <div class="card prod-tape-callout" id="prodTapeCallout" style="display:none;margin-bottom:12px;"></div>
+
+          <div class="card" style="margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">STEP ACTIONS</div>
+            <div class="prod-action-stack">
+              <button class="btn btn-success btn-lg" id="prodCompleteBtn" onclick="completeCurrentProdStep()">✓ Mark Complete &amp; Next →</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn" onclick="prevProdStep()">← Previous</button>
+                <button class="btn" onclick="skipProdStep()">Skip for Now →</button>
+              </div>
+              <button class="btn btn-danger" onclick="openRecutModal()">⚠ Oops / Mistake (Salvage &amp; Recut)</button>
+              <button class="btn btn-warn" onclick="deferCurrentStepToStore()">🛒 Push to Back (Need Stock)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINISHED PARTS QUICK REMAKE IN PRODUCTION MODE -->
+      <div class="card" id="prodFinishedQuickCard" style="margin-top:16px;display:none;">
+        <div class="card-header">
+          <h3 style="margin:0;">Finished Parts So Far (Click Remake if Damaged)</h3>
+          <span class="badge green" id="prodFinishedQuickCount">0</span>
+        </div>
+        <div id="prodFinishedQuickList"></div>
+      </div>
+
+      <div class="card" id="prodDeferredCard" style="margin-top:16px;display:none;">
+        <div class="card-header">
+          <h3 style="margin:0;">Waiting for Stock (Deferred Queue)</h3>
+          <button class="btn btn-sm btn-primary" onclick="switchWorkflowStep('tab-project')">Open Shopping List</button>
+        </div>
+        <div id="prodDeferredQueue"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 5: FINISHED GOODS ==================== -->
+  <section id="tab-finished" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 style="margin:0;">Step 5 — Finished Goods &amp; Build Wrap-Up <span class="help-q" data-help="finishedPartsTracker">?</span></h2>
+          <span class="muted-sm">Inspect every cut piece from this project. Found tear-out, a crack, or a sizing mistake? Click <strong>Send Back to Workflow</strong> on any piece to salvage &amp; remake it.</span>
+        </div>
+        <div class="toolbar-row">
+          <select id="finishedFilterSelect" style="width:175px;" onchange="renderFinishedGoodsTab()">
+            <option value="all">All Cut Pieces</option>
+            <option value="ready">Ready for Assembly</option>
+            <option value="pending">Still Pending / Composite</option>
+            <option value="remade">Remade Pieces</option>
+          </select>
+          <button class="btn btn-sm" onclick="switchWorkflowStep('tab-production')">← Back to Production</button>
+          <button class="btn btn-success" id="commitBuildBtn" onclick="commitProjectToInventory()">✓ Commit Used Stock &amp; Archive Build</button>
+        </div>
+      </div>
+
+      <div class="grid-4" id="finishedGoodsStats" style="margin-bottom:14px;"></div>
+
+      <div id="finishedGoodsList">
+        <div class="muted-sm">Completed parts appear here as you finish cuts in Production Mode.</div>
+      </div>
+    </div>
+
+    <div class="card" id="finishedOffcutsCard" style="display:none;">
+      <div class="card-header">
+        <div>
+          <h3 style="margin:0;">Keeper Offcuts Ready to Save to Stock Manager</h3>
+          <span class="muted-sm">Review or optionally edit any keeper offcut's dimensions, inclusions, or storage rack before committing the build.</span>
+        </div>
+      </div>
+      <div id="finishedOffcutsList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== BACKGROUND VIEW A: STOCK MANAGER ==================== -->
+  <section id="tab-inventory" class="tab-panel">
+    <div class="bg-view-bar">
+      <div>
+        <span class="badge blue">BACKGROUND SETUP</span>
+        <strong style="margin-left:6px;">Stock Manager</strong>
+        <span class="muted-sm" style="margin-left:6px;">Manage your persistent shop hardwoods, sheet goods, laminate, veneer &amp; edge banding rolls.</span>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="returnToWorkflow()">← Return to Project Workflow</button>
+    </div>
+
+    <!-- STORAGE LOCATIONS MANAGER & LOCATION BROWSER -->
+    <div class="card" id="stockLocationsCard">
+      <div class="card-header">
+        <div>
+          <h3 style="margin:0;">Shop Storage Locations <span class="help-q" data-help="stockLocations">?</span></h3>
+          <span class="muted-sm">Add your racks, carts, shelves, or bins. Click any location to inspect everything stored there.</span>
+        </div>
+        <div class="toolbar-row">
+          <input type="text" id="newLocationName" placeholder="New location (e.g. Hardwood Rack A, Sheet Cart)..." style="width:270px;" onkeydown="if(event.key==='Enter')addStockLocation()" />
+          <input type="text" id="newLocationNotes" placeholder="Optional note (e.g. East Wall)" style="width:185px;" onkeydown="if(event.key==='Enter')addStockLocation()" />
+          <button class="btn btn-primary btn-sm" onclick="addStockLocation()">+ Add Location</button>
+        </div>
+      </div>
+      <div id="locationsBrowserGrid" class="location-grid"></div>
+    </div>
+
+    <!-- ACTIVE LOCATION INSPECTOR BANNER (shown when a specific location is selected) -->
+    <div id="activeLocationBanner" class="card location-inspector-banner" style="display:none;"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 style="margin:0;">Stock Manager</h2>
+        <div class="toolbar-row">
+          <button class="btn btn-primary btn-sm" onclick="openStockModal()">+ Add Stock Item</button>
+          <button class="btn btn-sm" onclick="enterTestMode(false)">Try Sample Data in Sandbox</button>
+          <button class="btn btn-sm" onclick="clearUsedStock()">Remove Used</button>
+        </div>
+      </div>
+
+      <div class="preset-bar">
+        <span class="muted-sm" style="font-weight:700;align-self:center;">Quick-Add Standard Stock:</span>
+        <button class="btn btn-sm" onclick="quickAddStock('solid','Black Walnut','Rustic','1',6.5,60,'S3S',true)">4/4 Black Walnut S3S</button>
+        <button class="btn btn-sm" onclick="quickAddStock('solid','White Oak','FAS','1',7,72,'S3S',true)">4/4 White Oak S3S</button>
+        <button class="btn btn-sm" onclick="quickAddStock('sheet','Cabinet Sanded Ply (BCD)','BCD','3/4',48,96,'Sheet',true)">4×8 3/4" BCD Ply</button>
+        <button class="btn btn-sm" onclick="quickAddStock('sheet','Baltic Birch Plywood','BB/BB','1/2',60,60,'Sheet',true)">5×5 1/2" Baltic Birch</button>
+        <button class="btn btn-sm" onclick="quickAddStock('sheet','MDF','Standard','3/4',48,96,'Sheet',false)">4×8 3/4" MDF</button>
+        <button class="btn btn-sm" onclick="quickAddStock('laminate','High-Pressure Laminate (HPL)','Matte Charcoal','1/16',48,96,'Sheet',false)">4×8 Laminate Sheet</button>
+        <button class="btn btn-sm" onclick="quickAddStock('banding','Black Walnut Banding','Pre-Glued 3/4&quot;','1/32',0.75,600,'Roll',true)">3/4"×50' Banding Roll</button>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <input type="text" id="invSearch" placeholder="Search ID, species, grade, rack..." style="width:240px;" oninput="renderInventory()" />
+        <select id="invTypeFilter" style="width:165px;" onchange="renderInventory()">
+          <option value="all">All Stock Types</option>
+          <option value="solid">Solid Wood / Lumber</option>
+          <option value="sheet">Sheet Goods (Ply/MDF/OSB)</option>
+          <option value="laminate">Laminate Sheets</option>
+          <option value="veneer">Veneer Sheets</option>
+          <option value="banding">Edge Banding Rolls</option>
+        </select>
+        <select id="invLocationFilter" style="width:185px;" onchange="selectLocationFilter(this.value)">
+          <option value="all">All Storage Locations</option>
+        </select>
+        <select id="invStatusFilter" style="width:165px;" onchange="renderInventory()">
+          <option value="active">Available, Reserved &amp; Offcuts</option>
+          <option value="All">All Statuses</option>
+          <option value="Available">Available Only</option>
+          <option value="Offcut">Offcuts Only</option>
+          <option value="Reserved">Reserved</option>
+          <option value="Used">Used</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Stock ID</th>
+              <th>Type &amp; Material</th>
+              <th>Dimensions (T × W × L)</th>
+              <th>Qty / Len</th>
+              <th>Surfacing &amp; Edges</th>
+              <th>Inclusions (3-Tier)</th>
+              <th>Status / Reservation</th>
+              <th>Rack / Cost / Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== BACKGROUND VIEW B: MY SHOP ==================== -->
+  <section id="tab-shop" class="tab-panel">
+    <div class="bg-view-bar">
+      <div>
+        <span class="badge blue">BACKGROUND SETUP</span>
+        <strong style="margin-left:6px;">My Shop</strong>
+        <span class="muted-sm" style="margin-left:6px;">Configure your saws, blade racks, track rail width, planer, jointer &amp; hand finish tools.</span>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="returnToWorkflow()">← Return to Project Workflow</button>
+    </div>
+
+    <div id="shopChangedBanner" class="alert alert-warn" style="display:none;">
+      ⚠ You updated shop tool limits or blades while a Cut Layout/List exists. Return to <strong>Cut Layout</strong> and re-confirm so your kerfs and saw routing stay accurate.
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 style="margin:0;">My Shop — Cutting, Milling &amp; Blade Racks</h2>
+          <span class="muted-sm">Enable only the machines you own and list the blades you keep for each saw. CutFlow auto-picks the best blade per material and batches cuts to minimize blade swaps.</span>
+        </div>
+        <div class="toolbar-row">
+          <button class="btn btn-primary btn-sm" onclick="loadFullGenericShopPreset()">Load Full Generic Shop</button>
+          <button class="btn btn-sm" onclick="loadBasicGenericShopPreset()">Basic Shop (Table + Miter)</button>
+          <button class="btn btn-sm" onclick="resetBlankShop()">Reset All Disabled</button>
+        </div>
+      </div>
+
+      <div class="grid-2" id="shopCoreToolsGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="cursor:pointer;" onclick="toggleOptionalToolsDrawer()">
+        <div>
+          <h3 style="margin:0;">Additional Shop Tools (Optional)</h3>
+          <span class="muted-sm">Toggle on extra tools like Crosscut Sleds, Circular Saws, Panel Saws, Drum Sanders, or Custom Machines.</span>
+        </div>
+        <button class="btn btn-sm" id="optToolsToggleBtn">Show / Hide</button>
+      </div>
+      <div id="shopOptionalToolsWrap" style="display:none;">
+        <div class="grid-2" id="shopOptionalToolsGrid"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== PRINT-ONLY CONTAINER ==================== -->
+<div id="printArea" class="print-only"></div>
+
+<!-- ==================== STOCK ADD / EDIT MODAL (CATALOG + 4/4-8/4 + $/BF + VISUAL PREVIEW) ==================== -->
+<div class="modal-backdrop" id="stockModal">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <h3 id="stockModalTitle">Add Stock Item</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeStockModal()">✕</button>
+    </div>
+    <input type="hidden" id="editStockUid" />
+
+    <div class="grid-4" style="margin-bottom:10px;">
+      <div>
+        <label>Stock Type <span class="help-q" data-help="stockType">?</span></label>
+        <select id="stType" onchange="updateStockModalTypeFields()">
+          <option value="solid">Solid Wood / Lumber</option>
+          <option value="sheet">Sheet Goods (Ply / MDF / OSB)</option>
+          <option value="laminate">Laminate Sheet</option>
+          <option value="veneer">Veneer Sheet / Flitch</option>
+          <option value="banding">Edge Banding Roll</option>
+        </select>
+      </div>
+      <div>
+        <label>Stock ID <span class="help-q" data-help="stockId">?</span></label>
+        <input type="text" id="stId" placeholder="e.g. BW-01" />
+      </div>
+      <div>
+        <label>Species / Material (Catalog)</label>
+        <select id="stCatalogSelect" onchange="onStockCatalogChange()"></select>
+        <input type="text" id="stSpeciesCustom" placeholder="Enter custom species/material..." style="display:none;margin-top:6px;" oninput="renderStockModalPreview()" />
+      </div>
+      <div>
+        <label>Grade / Spec</label>
+        <input type="text" id="stGrade" list="gradeList" placeholder="FAS, Rustic, BB/BB, BCD..." />
+        <datalist id="gradeList"></datalist>
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:10px;">
+      <div>
+        <label>Thickness</label>
+        <input type="text" id="stThick" class="dim-input" placeholder="e.g. 1 or 3/4" oninput="updateCostPreview();renderStockModalPreview()" />
+        <div id="quarterThickPills" class="quarter-pills" style="margin-top:5px;">
+          <button type="button" class="q-pill" onclick="setQuarterThick(1.0)">4/4</button>
+          <button type="button" class="q-pill" onclick="setQuarterThick(1.25)">5/4</button>
+          <button type="button" class="q-pill" onclick="setQuarterThick(1.5)">6/4</button>
+          <button type="button" class="q-pill" onclick="setQuarterThick(2.0)">8/4</button>
+        </div>
+      </div>
+      <div>
+        <label id="stWidthLabel">Width (Across Grain)</label>
+        <input type="text" id="stWidth" class="dim-input" placeholder="e.g. 6 1/2" oninput="updateCostPreview();renderStockModalPreview()" />
+      </div>
+      <div>
+        <label id="stLengthLabel">Length (With Grain)</label>
+        <input type="text" id="stLength" class="dim-input" placeholder="e.g. 60" oninput="updateCostPreview();renderStockModalPreview()" />
+      </div>
+      <div>
+        <label id="stQtyLabel">Quantity</label>
+        <input type="number" id="stQty" value="1" min="1" step="1" />
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:10px;">
+      <div>
+        <label>Surfacing</label>
+        <select id="stSurfacing" onchange="applySurfacingEdgeDefaults();renderStockModalPreview()">
+          <option value="S3S">S3S (1 Rough Edge + 1 Straight)</option>
+          <option value="S4S">S4S (All Edges Straight)</option>
+          <option value="Rough">Rough Lumber (All Edges Rough)</option>
+          <option value="Sheet">Sheet Goods / Laminate / Veneer</option>
+          <option value="Roll">Banding Roll</option>
+        </select>
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="stStatus">
+          <option value="Available">Available</option>
+          <option value="Offcut">Offcut</option>
+          <option value="Reserved">Reserved</option>
+          <option value="Used">Used</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+        <label class="inline-check">
+          <input type="checkbox" id="stGrainLock" checked onchange="renderStockModalPreview()" />
+          Lock Grain / Pattern Direction <span class="help-q" data-help="grainLock">?</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- GRAIN STYLE & ANGLE CONTROLS (Item #13) -->
+    <div id="stGrainAppearanceWrap" class="sub-panel" style="margin-bottom:12px;">
+      <div class="grid-3">
+        <div>
+          <label>Grain Style / Cut Figure <span class="help-q" data-help="grainStyle">?</span></label>
+          <select id="stGrainStyle" onchange="renderStockModalPreview()">
+            <option value="wavy">Wavy / Organic (Default)</option>
+            <option value="cathedral">Cathedral (Flatsawn / Plainsawn)</option>
+            <option value="straight">Straight (Quartersawn / Rift)</option>
+            <option value="curly">Curly / Tiger Figure</option>
+            <option value="burl">Burl / Swirled Figure</option>
+            <option value="endgrain">Cross / End-Grain</option>
+          </select>
+        </div>
+        <div style="grid-column:span 2;">
+          <label>Grain Angle: <strong id="stGrainAngleVal">0°</strong> <span class="muted-sm">(Rotate grain to match diagonal / runout figure)</span></label>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <input type="range" id="stGrainAngle" min="-90" max="90" step="5" value="0" style="flex:1;" oninput="document.getElementById('stGrainAngleVal').textContent=this.value+'°';renderStockModalPreview()" />
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('stGrainAngle').value=0;document.getElementById('stGrainAngleVal').textContent='0°';renderStockModalPreview()">Reset 0°</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="stEdgesWrap" class="sub-panel" style="margin-bottom:12px;">
+      <div class="sub-panel-title">Edge Designations (S3S Straight Reference vs. Rough/Trim) <span class="help-q" data-help="edgeDesignations">?</span></div>
+      <div class="grid-4">
+        <div>
+          <label>Bottom Edge (Fence Ref)</label>
+          <select id="edgeBottom" onchange="renderStockModalPreview()">
+            <option value="straight">Straight / Factory</option>
+            <option value="rough">Rough / Live (1/2" trim)</option>
+            <option value="trim">Factory Trim (1/4")</option>
+          </select>
+        </div>
+        <div>
+          <label>Top Edge</label>
+          <select id="edgeTop" onchange="renderStockModalPreview()">
+            <option value="straight">Straight / Factory</option>
+            <option value="rough">Rough / Live (1/2" trim)</option>
+            <option value="trim">Factory Trim (1/4")</option>
+          </select>
+        </div>
+        <div>
+          <label>Left End</label>
+          <select id="edgeLeft" onchange="renderStockModalPreview()">
+            <option value="straight">Square</option>
+            <option value="endtrim">End-Trim (1/2")</option>
+          </select>
+        </div>
+        <div>
+          <label>Right End</label>
+          <select id="edgeRight" onchange="renderStockModalPreview()">
+            <option value="straight">Square</option>
+            <option value="endtrim">End-Trim (1/2")</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE VISUAL BOARD PREVIEW & SELECT/DRAW 3-TIER INCLUSION MAPPER (Item #12) -->
+    <div id="stInclusionsWrap" class="sub-panel" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <span class="sub-panel-title" style="margin:0;">Visual Stock Preview &amp; 3-Tier Inclusions <span class="help-q" data-help="inclusions3Tier">?</span></span>
+        <div class="toolbar-row">
+          <select id="stockModalDrawTier" style="width:auto;padding:3px 7px;font-size:12px;">
+            <option value="avoid">Tier 1: Avoid Completely</option>
+            <option value="nocut">Tier 2: OK Inside / No Cut</option>
+            <option value="ok">Tier 3: Cosmetic OK</option>
+          </select>
+          <button type="button" class="btn btn-sm" id="stockModalDrawToggleBtn" onclick="toggleStockModalDrawMode()">+ Draw Inclusion on Board</button>
+          <button type="button" class="btn btn-sm" onclick="addKeepAwayRow()">+ Add Row</button>
+        </div>
+      </div>
+      <div class="muted-sm" id="stockModalPreviewHint" style="margin-bottom:6px;">
+        <strong>Select / Edit Mode:</strong> Click any board edge label (Top/Bottom/Left/Right) to cycle Straight / Rough / Trim, or drag an existing inclusion. Click <strong>+ Draw Inclusion on Board</strong> to draw a new one.
+      </div>
+      <div class="svg-wrap" id="stockModalPreviewSvg" style="margin-bottom:10px;"></div>
+      <div id="modalKeepAways"></div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:14px;">
+      <div>
+        <label>Rack / Storage Location <span class="help-q" data-help="stockLocations">?</span></label>
+        <div style="display:flex;gap:6px;">
+          <select id="stLocation" style="flex:1;"></select>
+          <button type="button" class="btn btn-sm" onclick="addLocationInlineFromStockModal()" title="Create a new storage location right now">+ New</button>
+        </div>
+      </div>
+      <div>
+        <label>Cost (<span id="stCostModeLabel">$ per board/sheet</span>)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="number" id="stCost" step="0.01" min="0" placeholder="0.00" oninput="updateCostPreview()" />
+          <select id="stCostMode" style="width:108px;flex-shrink:0;" onchange="updateCostPreview()">
+            <option value="unit">$/Board</option>
+            <option value="bf">$/BF</option>
+          </select>
+        </div>
+        <div id="stCostCalcHint" class="muted-sm" style="margin-top:2px;"></div>
+      </div>
+      <div>
+        <label>Notes</label>
+        <input type="text" id="stNotes" placeholder="Kiln dried, sapwood on edge..." />
+      </div>
+    </div>
+
+    <div id="stockModalContextBanner" class="alert alert-info" style="display:none;margin-bottom:12px;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-danger btn-sm" id="stockModalMarkScrapBtn" style="display:none;" onclick="markEditingOffcutAsScrap()">🗑 Mark Offcut as Scrap Instead</button>
+      <div style="display:flex;gap:8px;margin-left:auto;">
+        <button class="btn" onclick="closeStockModal()">Cancel</button>
+        <button class="btn btn-primary" id="stockModalSaveBtn" onclick="saveStockFromModal()">Save to Stock Manager</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ⚙ SETTINGS POPUP MODAL (UNITS, DISPLAY, DRIVE SYNC, BACKUP/RESTORE) ==================== -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>⚙ CutFlow Settings</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeSettingsModal()">✕</button>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div class="sub-panel">
+        <div class="sub-panel-title">Display &amp; Measurement Units</div>
+        <div style="margin-bottom:10px;">
+          <label>Measurement Units &amp; Rounding</label>
+          <select id="unitSystemSelect" onchange="changeUnitSystem(this.value)">
+            <option value="imperial_16" selected>Imperial — Inches (1/16")</option>
+            <option value="imperial_32">Imperial — Inches (1/32")</option>
+            <option value="metric_mm">Metric — Millimeters (mm)</option>
+            <option value="metric_cm">Metric — Centimeters (cm)</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <label class="inline-check">
+            <input type="checkbox" id="settingsDarkModeCb" onchange="toggleDarkMode(this.checked)" />
+            Dark Mode (High-Contrast Shop Display)
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="settingsTabletModeCb" onchange="toggleTabletMode(this.checked)" />
+            Shop Tablet Mode (Larger Touch Targets)
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="settingsWoodTexturesCb" checked onchange="toggleWoodTextures(this.checked)" />
+            Species-Tinted Colors &amp; Directional Grain Textures
+          </label>
+        </div>
+      </div>
+
+      <div class="sub-panel">
+        <div class="sub-panel-title">New Project Defaults &amp; Database Backup</div>
+        <div style="margin-bottom:10px;">
+          <label>Default Keeper Offcut Min (W × L)</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="settingsDefaultMinW" class="dim-input" value="6" onchange="updateDefaultKeeperSettings()" />
+            <input type="text" id="settingsDefaultMinL" class="dim-input" value="12" onchange="updateDefaultKeeperSettings()" />
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-sm" onclick="exportFullDB()">💾 Backup Full Database (.json)</button>
+          <button class="btn btn-sm" onclick="document.getElementById('importDbInput').click()">📂 Restore Database Backup (.json)</button>
+          <input type="file" id="importDbInput" accept=".json" style="display:none" onchange="importFullDB(event)" />
+          <button class="btn btn-sm btn-danger" onclick="resetAllLocalData()">🗑 Reset All Local Data (Start Fresh)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sub-panel">
+      <div class="sub-panel-title">Google Drive Auto-Sync <span class="badge" id="syncStatusText" style="margin-left:6px;">Local Storage</span></div>
+      <p class="muted-sm" style="margin-top:0;">
+        Sign in with Google to auto-sync your Stock Manager, My Shop tools &amp; blades, projects, and paused Production Mode progress to <code>cutflow-shop-db.json</code> in Google Drive.
+      </p>
+      <div style="margin-bottom:10px;">
+        <label>Google OAuth Client ID <span class="help-q" data-help="googleClientId">?</span></label>
+        <input type="text" id="googleClientIdInput" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" />
+      </div>
+      <div class="toolbar-row" style="margin-bottom:10px;">
+        <button class="btn btn-primary btn-sm" onclick="connectGoogleDrive()">Sign in with Google</button>
+        <button class="btn btn-sm" onclick="manualDriveSync()">Sync Now</button>
+        <button class="btn btn-sm" onclick="disconnectGoogleDrive()">Sign Out</button>
+      </div>
+      <div id="driveLog" class="alert alert-info" style="font-size:12px;margin-bottom:0;">
+        Status: Running on local browser storage. Ready for Google Drive sync once hosted over HTTPS.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MULTI-PROJECT MANAGER (IMPORT / EXPORT / SHARE / ARCHIVE) ==================== -->
+<div class="modal-backdrop" id="projectsModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Projects — Switch, Import, Export &amp; Completed Builds</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeProjectsModal()">✕</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <input type="text" id="newProjectName" placeholder="New project name (e.g. Garage Wall Cabinets)..." style="flex:1;min-width:220px;" />
+      <button class="btn btn-primary" onclick="createNewProject()">+ New Blank Project</button>
+      <button class="btn" onclick="document.getElementById('importProjInput').click()">📂 Import Project (.json)</button>
+      <input type="file" id="importProjInput" accept=".json" style="display:none" onchange="importProjectOnly(event)" />
+    </div>
+
+    <div class="sub-panel-title">Active &amp; In-Progress Projects</div>
+    <div id="projectsManagerList" style="margin-bottom:16px;"></div>
+
+    <div class="sub-panel-title">Completed Builds Archive (Finished Products History)</div>
+    <div id="projectsCompletedList"></div>
+  </div>
+</div>
+
+<!-- ==================== CLEAR PROJECT WITH SAVE PROMPT MODAL ==================== -->
+<div class="modal-backdrop" id="clearProjectModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Clear Current Project?</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeClearProjectModal()">✕</button>
+    </div>
+    <div id="clearProjectDesc" class="alert alert-warn"></div>
+    <p class="muted-sm" style="margin-top:0;">Choose whether to save/keep your current project before clearing your workspace:</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      <button class="btn btn-primary" onclick="clearProjectAction('export_clear')">💾 Save &amp; Export Current Project (.json), Then Clear</button>
+      <button class="btn btn-success" onclick="clearProjectAction('keep_new')">📁 Keep Current Project in Projects List &amp; Start Blank Project</button>
+      <button class="btn btn-danger" onclick="clearProjectAction('discard_clear')">🗑 Discard Without Saving &amp; Wipe Project Clean</button>
+    </div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="btn" onclick="closeClearProjectModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== POST-CUT REMAKE & MULTI-PIECE SALVAGE MODAL ==================== -->
+<div class="modal-backdrop" id="remakeModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Send Piece Back to Workflow — Multi-Piece Salvage &amp; Remake</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeRemakeModal()">✕</button>
+    </div>
+    <div id="remakeContextInfo" class="alert alert-warn"></div>
+
+    <div id="remakeCompositeScopeWrap" class="sub-panel" style="display:none;margin-bottom:12px;">
+      <div class="sub-panel-title">Composite Remake Scope (What Needs Replacing?)</div>
+      <div class="toolbar-row">
+        <label class="inline-check"><input type="checkbox" checked disabled /> Substrate Core</label>
+        <label class="inline-check" id="remakeTrimCheckWrap" style="display:none;"><input type="checkbox" id="remakeIncludeTrim" checked /> Solid Edge Trim Strip(s)</label>
+        <label class="inline-check" id="remakeSurfaceCheckWrap" style="display:none;"><input type="checkbox" id="remakeIncludeSurface" checked /> Laminate / Veneer Face Sheet(s)</label>
+      </div>
+    </div>
+
+    <div class="sub-panel" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <span class="sub-panel-title" style="margin:0;">Step 1: Log Salvaged Pieces to Return to Stock (Add 1 or More)</span>
+        <button type="button" class="btn btn-sm" onclick="addSalvageRow('remake')">+ Add Salvaged Piece</button>
+      </div>
+      <div id="remakeSalvageList"></div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="previewRemakePlan()">Preview Replacement Options</button>
+    </div>
+
+    <div id="remakePreviewBox" style="display:none;margin-bottom:14px;"></div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+      <button class="btn" onclick="closeRemakeModal()">Cancel</button>
+      <button class="btn btn-warn" id="remakeDeferBtn" onclick="applyRemakePlan('shopping')">🛒 Add to Shopping List &amp; Defer</button>
+      <button class="btn btn-primary" id="remakeRegenBtn" onclick="applyRemakePlan('regenerate')">↺ Regenerate Job in Cut Layout</button>
+      <button class="btn btn-success" id="remakeApplyBtn" style="display:none;" onclick="applyRemakePlan('replace')">✓ Find Replacement &amp; Queue in Production</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== BANDSAW RESAW HELPER MODAL ==================== -->
+<div class="modal-backdrop" id="resawModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Bandsaw Resaw Helper</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeResawModal()">✕</button>
+    </div>
+    <input type="hidden" id="resawStockUid" />
+    <div id="resawSourceInfo" class="alert alert-info"></div>
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div>
+        <label>Split Into Slices</label>
+        <select id="resawSlices" onchange="updateResawPreview()">
+          <option value="2">2 Bookmatched Boards</option>
+          <option value="3">3 Slices</option>
+        </select>
+      </div>
+      <div>
+        <label>Bandsaw Kerf</label>
+        <input type="text" id="resawKerf" class="dim-input" value="1/32" onchange="updateResawPreview()" />
+      </div>
+      <div>
+        <label>Planer Cleanup per Slice</label>
+        <input type="text" id="resawPlanerLoss" class="dim-input" data-allow-zero="true" value="1/16" onchange="updateResawPreview()" />
+      </div>
+    </div>
+    <div id="resawResultPreview" class="sub-panel" style="margin-bottom:14px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" onclick="closeResawModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="executeResaw()">Create Resawn Boards in Stock Manager</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== OOPS / RECUT MULTI-PIECE SALVAGE & RECOVERY MODAL ==================== -->
+<div class="modal-backdrop" id="recutModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Mistake Recovery — Multi-Piece Salvage &amp; Job Recovery</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeRecutModal()">✕</button>
+    </div>
+    <div id="recutContextInfo" class="alert alert-warn"></div>
+
+    <div class="sub-panel" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <span class="sub-panel-title" style="margin:0;">Step 1: Log Salvaged Pieces (e.g., Both Halves After a Wrong Cut)</span>
+        <button type="button" class="btn btn-sm" onclick="addSalvageRow('recut')">+ Add Salvaged Piece</button>
+      </div>
+      <div id="recutSalvageList"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="previewRecoveryPlan()">Preview Recovery Plan</button>
+    </div>
+
+    <div id="recutPreviewBox" style="display:none;margin-bottom:14px;"></div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+      <button class="btn" onclick="closeRecutModal()">Cancel</button>
+      <button class="btn btn-warn" id="recutDeferBtn" onclick="applyRecoveryAction('shopping')">🛒 Add to Shopping List &amp; Defer</button>
+      <button class="btn btn-primary" id="recutRegenBtn" onclick="applyRecoveryAction('regenerate')">↺ Regenerate Job Fully (Open Cut Layout)</button>
+      <button class="btn btn-success" id="recutApplyBtn" style="display:none;" onclick="applyRecoveryAction('replace')">✓ Find Replacement &amp; Resume</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== BOUGHT IT — ADD TO STOCK MANAGER MODAL ==================== -->
+<div class="modal-backdrop" id="boughtModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Log Purchased Stock into Stock Manager</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeBoughtModal()">✕</button>
+    </div>
+    <div id="boughtPromptInfo" class="alert alert-info"></div>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div><label>Stock ID</label><input type="text" id="boughtId" /></div>
+      <div><label>Quantity Bought</label><input type="number" id="boughtQty" value="1" min="1" step="1" /></div>
+    </div>
+    <div class="grid-3" style="margin-bottom:10px;">
+      <div><label>Actual Thickness</label><input type="text" id="boughtThick" class="dim-input" /></div>
+      <div><label>Actual Width</label><input type="text" id="boughtWidth" class="dim-input" /></div>
+      <div><label>Actual Length</label><input type="text" id="boughtLength" class="dim-input" /></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div>
+        <label>Surfacing</label>
+        <select id="boughtSurfacing">
+          <option value="S3S">S3S (1 Rough Edge)</option>
+          <option value="S4S">S4S (All Straight)</option>
+          <option value="Sheet">Sheet Goods</option>
+          <option value="Roll">Banding Roll</option>
+        </select>
+      </div>
+      <div><label>Cost ($ each)</label><input type="number" id="boughtCost" step="0.01" min="0" placeholder="0.00" /></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" onclick="closeBoughtModal()">Cancel</button>
+      <button class="btn btn-success" onclick="confirmBoughtStock()">Add to Stock Manager &amp; Update Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SWAP STOCK MODAL (CUT LAYOUT — Item #11) ==================== -->
+<div class="modal-backdrop" id="swapStockModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Swap Stock Board / Sheet</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeSwapStockModal()">✕</button>
+    </div>
+    <input type="hidden" id="swapBoardInstanceUid" />
+    <div id="swapStockContext" class="alert alert-info"></div>
+    <div class="sub-panel" style="margin-bottom:12px;">
+      <div class="sub-panel-title">Option 1: Automatic Replacement</div>
+      <p class="muted-sm" style="margin:0 0 8px;">Exclude this piece from the current build and let CutFlow automatically pull the next best matching board or sheet from Stock Manager.</p>
+      <button class="btn btn-primary btn-sm" onclick="executeAutoSwapStock()">⚡ Auto-Swap to Next Best Stock</button>
+    </div>
+    <div class="sub-panel" style="margin-bottom:14px;">
+      <div class="sub-panel-title">Option 2: Pick a Specific Replacement Board / Sheet</div>
+      <div id="swapManualList" class="scroll-list"></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="btn" onclick="closeSwapStockModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SEND SHOPPING LIST TO PHONE MODAL (Item #18) ==================== -->
+<div class="modal-backdrop" id="sendPhoneModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📱 Send Shopping List to Phone</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeSendToPhoneModal()">✕</button>
+    </div>
+    <p class="muted-sm" style="margin-top:0;">Scan the QR code with your phone camera, copy the checklist into Notes/Keep, or send via Email or Text.</p>
+    <div style="display:grid;grid-template-columns:180px 1fr;gap:14px;align-items:start;margin-bottom:14px;">
+      <div style="text-align:center;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--border);">
+        <div id="shoppingQrWrap"></div>
+        <div style="font-size:11px;color:#334155;margin-top:4px;font-weight:700;">Scan with Phone Camera</div>
+      </div>
+      <div>
+        <label>Store Checklist Text</label>
+        <textarea id="shoppingPhoneText" rows="8" readonly style="font-family:ui-monospace,monospace;font-size:12px;"></textarea>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div class="toolbar-row">
+        <button class="btn btn-primary btn-sm" onclick="copyShoppingListText()">📋 Copy Checklist</button>
+        <button class="btn btn-sm" onclick="nativeShareShoppingList()">📤 Share</button>
+        <button class="btn btn-sm" onclick="emailShoppingList()">✉ Email</button>
+        <button class="btn btn-sm" onclick="smsShoppingList()">💬 Text / SMS</button>
+      </div>
+      <button class="btn btn-sm" onclick="closeSendToPhoneModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PRINT CUSTOMIZATION MODAL ==================== -->
+<div class="modal-backdrop" id="printModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Print Shop Sheet Options</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closePrintModal()">✕</button>
+    </div>
+    <p class="muted-sm" style="margin-top:0;">Choose which sections to print. Print view automatically switches to crisp ink-saving black-and-white layout in your active units.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+      <label class="inline-check"><input type="checkbox" id="prMasterKey" checked /> <strong>Master Parts Key</strong> (Designator, Description, Finished &amp; Core Sizes, Trim/Laminate)</label>
+      <label class="inline-check"><input type="checkbox" id="prDiagrams" checked /> <strong>Scale Cut Layouts</strong> (Boards, Numbered Cuts, 3-Tier Inclusions, Keepers)</label>
+      <label class="inline-check"><input type="checkbox" id="prCutList" checked /> <strong>Cut List &amp; Pull-from-Rack Checklist</strong> (Blade-Batched, Full Orientation Instructions)</label>
+      <label class="inline-check"><input type="checkbox" id="prShopping" checked /> <strong>Shortage Shopping List</strong> (if any stock is missing)</label>
+      <label class="inline-check"><input type="checkbox" id="prLabels" /> <strong>Peel / Tape-Style Printable Part Labels</strong> (compact cut tags)</label>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" onclick="closePrintModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="executeCustomPrint()">Print Selected Sheets</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== HELP & INTERACTIVE TUTORIALS MODAL ==================== -->
+<div class="modal-backdrop" id="helpModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>CutFlow Help, Reference &amp; Guided Walkthroughs</h3>
+      <button class="btn btn-ghost btn-sm" onclick="closeHelpModal()">✕</button>
+    </div>
+
+    <div class="sub-panel accent-blue" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <div class="sub-panel-title" style="margin-bottom:2px;">New to CutFlow? Try Tutorial / Test Mode</div>
+          <div class="muted-sm">Loads generic shop tools &amp; blades, sample locations &amp; stock, and 4 staggered builds (Wall Shelf, Hardwood Box, 2-Drawer Cabinet &amp; Completed Build) in a safe sandbox — your real data is never modified.</div>
+        </div>
+        <button class="btn btn-primary" onclick="closeHelpModal();enterTestMode(true)">▶ Launch Tutorial Mode</button>
+      </div>
+    </div>
+
+    <div class="sub-panel" style="margin-bottom:14px;">
+      <div class="sub-panel-title">Interactive Spotlight Walkthroughs</div>
+      <div class="grid-2">
+        <button class="btn" onclick="startGuidedTour('full_tutorial')">★ Full End-to-End Walkthrough (Setup + 4 Steps)</button>
+        <button class="btn" onclick="startGuidedTour('shop')">1. My Shop, Blade Racks &amp; Track Rail Width</button>
+        <button class="btn" onclick="startGuidedTour('lumber')">2. Stock Manager, Catalog &amp; Visual Inclusions</button>
+        <button class="btn" onclick="startGuidedTour('composite')">3. Project Planner &amp; Composite Parts</button>
+        <button class="btn" onclick="startGuidedTour('production')">4. Gated Cut Layout → Cut List → Production</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="sub-panel">
+        <div class="sub-panel-title">Units, Blade Selection &amp; Smart Rail Placement</div>
+        <ul class="help-list">
+          <li><strong>Units:</strong> Switch Imperial (<code>1/16"</code>, <code>1/32"</code>) or Metric (<code>mm</code>, <code>cm</code>) inside <strong>⚙ Settings</strong>.</li>
+          <li><strong>Auto Blades:</strong> CutFlow picks the best blade from your My Shop rack per material and batches cuts to minimize blade swaps.</li>
+          <li><strong>Track Rail:</strong> Places the rail on the finished/keeper side by default—or flags an offcut-side <code>+1 kerf</code> offset whenever the keeper is narrower than your rail.</li>
+        </ul>
+      </div>
+      <div class="sub-panel">
+        <div class="sub-panel-title">Hosting &amp; Google Drive Checklist</div>
+        <ol class="help-list">
+          <li>Drop the <code>cutflow</code> folder onto <strong>Netlify Drop</strong> for a free HTTPS URL.</li>
+          <li>In Google Cloud Console, enable <strong>Google Drive API</strong>, add scope <code>drive.file</code>, and add your Netlify URL to Authorized JavaScript Origins.</li>
+          <li>Paste your Client ID inside <strong>⚙ Settings → Google Drive Auto-Sync</strong> and click <strong>Sign in with Google</strong>.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== FLOATING ? FIELD HELP POPOVER ==================== -->
+<div id="helpPopover" class="help-popover" role="dialog" aria-hidden="true">
+  <div class="help-popover-header">
+    <strong id="helpPopTitle">Field Help</strong>
+    <button class="btn btn-ghost btn-sm" onclick="closeHelpPopover()">✕</button>
+  </div>
+  <div id="helpPopBody"></div>
+</div>
+
+<!-- ==================== SPOTLIGHT GUIDED TOUR OVERLAY ==================== -->
+<div id="tourBackdrop" class="tour-backdrop" style="display:none;"></div>
+<div id="tourCard" class="tour-card" style="display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <strong id="tourTitle">Guided Tour</strong>
+    <span class="badge blue" id="tourStepBadge">1 / 6</span>
+  </div>
+  <p id="tourText" style="margin:0 0 12px;font-size:13px;"></p>
+  <div style="display:flex;justify-content:space-between;gap:8px;">
+    <button class="btn btn-sm" onclick="endGuidedTour()">End Tour</button>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-sm" id="tourPrevBtn" onclick="stepGuidedTour(-1)">← Back</button>
+      <button class="btn btn-primary btn-sm" id="tourNextBtn" onclick="stepGuidedTour(1)">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Plain modular scripts (works locally via file:// and hosted on Netlify Drop) -->
+<script src="js/state.js"></script>
+<script src="js/help.js"></script>
+<script src="js/optimizer.js"></script>
+<script src="js/diagrams.js"></script>
+<script src="js/production.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
