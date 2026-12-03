@@ -6,7 +6,7 @@
    Tutorial/Test Mode Sandbox, Settings Modal & Google Drive Auto-Sync
    ========================================================================= */
 
-const DEFAULT_GOOGLE_CLIENT_ID = "";
+const DEFAULT_GOOGLE_CLIENT_ID = "243362077609-9jd1is9utf1i2k0k4dfcbhkb3cimdadf.apps.googleusercontent.com";
 const STORAGE_KEY = "cutflow_v2_2_db";
 const DRIVE_FILENAME = "cutflow-shop-db.json";
 
