@@ -1159,10 +1159,28 @@
       </div>
     </div>
 
+    <div class="sub-panel" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div class="sub-panel-title" style="margin:0;">Local Storage &amp; Direct File Auto-Save (No Account Needed)</div>
+        <span class="badge green" id="localFileStatusBadge">Browser Auto-Save</span>
+      </div>
+      <p class="muted-sm" style="margin-top:0;margin-bottom:10px;">
+        CutFlow automatically saves every edit in this browser with no sign-in required. On desktop Chrome, Edge, or Brave, you can also link a local <code>.json</code> file on your computer (or inside a local OneDrive / iCloud / Dropbox folder) for automatic saving straight to disk.
+      </p>
+      <div class="toolbar-row" style="margin-bottom:8px;">
+        <button class="btn btn-primary btn-sm" id="localFileCreateBtn" onclick="createLocalDatabaseFile()">💾 Create Auto-Save File</button>
+        <button class="btn btn-sm" id="localFileOpenBtn" onclick="openLocalDatabaseFile()">📁 Open Existing File</button>
+        <button class="btn btn-warn btn-sm" id="localFileReconnectBtn" style="display:none;" onclick="reconnectLocalDatabaseFile()">↻ Reconnect Linked File</button>
+        <button class="btn btn-sm" id="localFileSaveNowBtn" style="display:none;" onclick="manualLocalFileSave()">💾 Save Now</button>
+        <button class="btn btn-sm" id="localFileUnlinkBtn" style="display:none;" onclick="unlinkLocalDatabaseFile()">✕ Unlink File</button>
+      </div>
+      <div id="localFileLog" class="muted-sm">All changes are auto-saving to browser storage.</div>
+    </div>
+
     <div class="sub-panel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <div class="sub-panel-title" style="margin:0;">Google Drive Cloud Sync</div>
-        <span class="badge" id="syncStatusText">Local Storage</span>
+        <div class="sub-panel-title" style="margin:0;">Google Drive Cloud Sync (Optional)</div>
+        <span class="badge" id="syncStatusText">Not Connected</span>
       </div>
       <p class="muted-sm" style="margin-top:0;margin-bottom:10px;">
         Keep your Stock Manager, My Shop tools, and projects backed up automatically to <code>cutflow-shop-db.json</code> in your own Google Drive.

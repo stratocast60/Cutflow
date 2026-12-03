@@ -462,7 +462,7 @@ const GUIDED_TOURS = {
     {
       view: "tab-project", isBg: false, selector: "#settingsModal .modal", openSettingsModalDemo: true,
       title: "11 of 11 — ⚙ Settings: Units, Steppers, Display & Cloud Sync",
-      text: "Customize Dark Mode, Shop Tablet Mode (bigger touch targets), Wood Grain Textures, default Keeper Offcut minimums, Backup/Restore (.json), and one-click Google Drive Cloud Sync. You can also switch Units and Stepper Increments anytime from the top header!"
+      text: "Customize Dark Mode, Shop Tablet Mode, Wood Grain Textures, default Keeper Offcut minimums, Direct Local File Auto-Save (no account needed!), Backup/Restore (.json), and optional Google Drive Cloud Sync. Switch Units and Stepper Increments anytime from the top header!"
     }
   ],
   shop: [

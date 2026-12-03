@@ -1038,6 +1038,7 @@ function loadState() {
     console.error("Failed to load CutFlow state:", e);
   }
   applyThemeAndModes();
+  initLocalFileHandle();
 }
 
 let driveSyncTimer = null;
@@ -1052,6 +1053,11 @@ function saveState(skipDriveSync = false) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {
     console.error("Failed to save state:", e);
+  }
+
+  if (!skipDriveSync && localFileHandle && localFilePermissionGranted) {
+    clearTimeout(localFileSaveTimer);
+    localFileSaveTimer = setTimeout(() => writeStateToLocalFile(), 650);
   }
 
   if (!skipDriveSync && googleAccessToken) {
@@ -1096,6 +1102,7 @@ function openSettingsModal() {
   document.getElementById("settingsDefaultMinL").value = formatFractionPlain(state.settings.defaultKeeperMinL || 12);
   const cidEl = document.getElementById("googleClientIdInput");
   if (cidEl) cidEl.value = state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID || "";
+  updateLocalFileUI();
   updateDriveUI();
   document.getElementById("settingsModal").classList.add("open");
 }
@@ -1595,4 +1602,320 @@ function disconnectGoogleDrive() {
     logEl.className = "alert alert-info";
     logEl.textContent = "Signed out of Google Drive. Changes continue saving to local browser storage.";
   }
+}
+
+
+// =========================================================================
+// 10. DIRECT LOCAL FILE AUTO-SAVE (NO ACCOUNT REQUIRED)
+// =========================================================================
+const LOCAL_HANDLE_DB = "cutflow_local_handles_db";
+const LOCAL_HANDLE_STORE = "handles";
+const LOCAL_HANDLE_KEY = "primary_db_file";
+
+let localFileHandle = null;
+let localFilePermissionGranted = false;
+let localFileSaveTimer = null;
+let localFileLastSavedAt = 0;
+
+function isLocalFileApiSupported() {
+  return typeof window.showSaveFilePicker === "function" && typeof window.showOpenFilePicker === "function";
+}
+
+function openHandleIDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
+    const req = indexedDB.open(LOCAL_HANDLE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(LOCAL_HANDLE_STORE)) {
+        db.createObjectStore(LOCAL_HANDLE_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function storeLocalHandleInIDB(handle) {
+  try {
+    const db = await openHandleIDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(LOCAL_HANDLE_STORE, "readwrite");
+      tx.objectStore(LOCAL_HANDLE_STORE).put(handle, LOCAL_HANDLE_KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (e) {
+    console.warn("Could not store local file handle:", e);
+  }
+}
+
+async function loadLocalHandleFromIDB() {
+  try {
+    const db = await openHandleIDB();
+    const handle = await new Promise((resolve, reject) => {
+      const tx = db.transaction(LOCAL_HANDLE_STORE, "readonly");
+      const req = tx.objectStore(LOCAL_HANDLE_STORE).get(LOCAL_HANDLE_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return handle;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function clearLocalHandleFromIDB() {
+  try {
+    const db = await openHandleIDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(LOCAL_HANDLE_STORE, "readwrite");
+      tx.objectStore(LOCAL_HANDLE_STORE).delete(LOCAL_HANDLE_KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (e) {}
+}
+
+function refreshHeaderSyncDot() {
+  const dot = document.getElementById("syncDot");
+  if (!dot) return;
+  if (googleAccessToken && Date.now() < googleTokenExpiresAt - 15000) {
+    dot.className = "sync-dot synced";
+  } else if (localFileHandle && localFilePermissionGranted) {
+    dot.className = "sync-dot synced";
+  } else if (localFileHandle && !localFilePermissionGranted) {
+    dot.className = "sync-dot syncing";
+  } else {
+    dot.className = "sync-dot synced"; // Browser localStorage auto-save is always active
+  }
+}
+
+function updateLocalFileUI(customMsg = "") {
+  const supported = isLocalFileApiSupported();
+  const badge = document.getElementById("localFileStatusBadge");
+  const createBtn = document.getElementById("localFileCreateBtn");
+  const openBtn = document.getElementById("localFileOpenBtn");
+  const reconnectBtn = document.getElementById("localFileReconnectBtn");
+  const saveNowBtn = document.getElementById("localFileSaveNowBtn");
+  const unlinkBtn = document.getElementById("localFileUnlinkBtn");
+  const logEl = document.getElementById("localFileLog");
+
+  if (!supported) {
+    if (badge) { badge.textContent = "Browser Auto-Save"; badge.className = "badge green"; }
+    if (createBtn) createBtn.style.display = "none";
+    if (openBtn) openBtn.style.display = "none";
+    if (reconnectBtn) reconnectBtn.style.display = "none";
+    if (saveNowBtn) saveNowBtn.style.display = "none";
+    if (unlinkBtn) unlinkBtn.style.display = "none";
+    if (logEl) {
+      logEl.textContent = "Browser auto-save is active. Direct disk file linking requires desktop Chrome, Edge, or Brave — use Backup / Restore (.json) above on this browser.";
+    }
+    refreshHeaderSyncDot();
+    return;
+  }
+
+  const hasHandle = !!localFileHandle;
+  const active = hasHandle && localFilePermissionGranted;
+
+  if (createBtn) createBtn.style.display = hasHandle ? "none" : "inline-flex";
+  if (openBtn) openBtn.style.display = hasHandle ? "none" : "inline-flex";
+  if (reconnectBtn) reconnectBtn.style.display = (hasHandle && !active) ? "inline-flex" : "none";
+  if (saveNowBtn) saveNowBtn.style.display = active ? "inline-flex" : "none";
+  if (unlinkBtn) unlinkBtn.style.display = hasHandle ? "inline-flex" : "none";
+
+  if (badge) {
+    if (active) {
+      badge.textContent = `Auto-Saving: ${localFileHandle.name}`;
+      badge.className = "badge green";
+    } else if (hasHandle) {
+      badge.textContent = `Paused: ${localFileHandle.name}`;
+      badge.className = "badge amber";
+    } else {
+      badge.textContent = "Browser Auto-Save";
+      badge.className = "badge green";
+    }
+  }
+
+  if (logEl) {
+    if (customMsg) {
+      logEl.textContent = customMsg;
+    } else if (active) {
+      const ts = localFileLastSavedAt ? ` Last saved at ${new Date(localFileLastSavedAt).toLocaleTimeString()}.` : "";
+      logEl.textContent = `Connected to "${localFileHandle.name}". Every edit auto-saves directly to this file and browser storage.${ts}`;
+    } else if (hasHandle) {
+      logEl.textContent = `Previously linked to "${localFileHandle.name}". Click "Reconnect Linked File" to resume direct auto-saving in this session (browser storage is still active).`;
+    } else {
+      logEl.textContent = "All changes are auto-saving to browser storage. Link a local file above if you want an automatic copy on disk.";
+    }
+  }
+  refreshHeaderSyncDot();
+}
+
+async function initLocalFileHandle() {
+  if (!isLocalFileApiSupported()) {
+    updateLocalFileUI();
+    return;
+  }
+  const saved = await loadLocalHandleFromIDB();
+  if (saved) {
+    localFileHandle = saved;
+    try {
+      const perm = await saved.queryPermission({ mode: "readwrite" });
+      localFilePermissionGranted = (perm === "granted");
+    } catch (e) {
+      localFilePermissionGranted = false;
+    }
+  }
+  updateLocalFileUI();
+}
+
+async function createLocalDatabaseFile() {
+  if (window.isTestMode) {
+    alert("Exit Tutorial / Test Mode first so you save your real CutFlow database.");
+    return;
+  }
+  if (!isLocalFileApiSupported()) {
+    exportFullDB();
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: DRIVE_FILENAME,
+      types: [{ description: "CutFlow Database (.json)", accept: { "application/json": [".json"] } }]
+    });
+    localFileHandle = handle;
+    localFilePermissionGranted = true;
+    await storeLocalHandleInIDB(handle);
+    await writeStateToLocalFile();
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      updateLocalFileUI("Could not create local file: " + e.message);
+    }
+  }
+}
+
+async function openLocalDatabaseFile() {
+  if (window.isTestMode) {
+    alert("Exit Tutorial / Test Mode first so you open into your real CutFlow workspace.");
+    return;
+  }
+  if (!isLocalFileApiSupported()) {
+    document.getElementById("importDbInput")?.click();
+    return;
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({
+      multiple: false,
+      types: [{ description: "CutFlow Database (.json)", accept: { "application/json": [".json"] } }]
+    });
+    const perm = await handle.requestPermission({ mode: "readwrite" });
+    const file = await handle.getFile();
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || !parsed.shop || !Array.isArray(parsed.inventory)) {
+      throw new Error("That file is not a valid CutFlow database (.json).");
+    }
+
+    const fileTs = parsed.lastModified ? new Date(parsed.lastModified).toLocaleString() : "Unknown";
+    if (!confirm(`Load "${handle.name}" (saved ${fileTs}) and auto-save future changes directly to this file?`)) {
+      return;
+    }
+
+    parsed.shop = ensureShopBlades(parsed.shop);
+    parsed.projects = (parsed.projects || []).map(ensureProjectShape);
+    state = { ...buildDefaultState(), ...parsed };
+    applyThemeAndModes();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    localFileHandle = handle;
+    localFilePermissionGranted = (perm === "granted");
+    localFileLastSavedAt = Date.now();
+    await storeLocalHandleInIDB(handle);
+
+    if (typeof renderAll === "function") renderAll();
+    updateLocalFileUI(`Loaded "${handle.name}". Future edits will auto-save directly to this file.`);
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      alert("Could not open local file: " + e.message);
+    }
+  }
+}
+
+async function reconnectLocalDatabaseFile() {
+  if (!localFileHandle) return;
+  try {
+    const perm = await localFileHandle.requestPermission({ mode: "readwrite" });
+    if (perm !== "granted") {
+      updateLocalFileUI("Permission was not granted. Browser auto-save remains active.");
+      return;
+    }
+    localFilePermissionGranted = true;
+    // Check if the file on disk is newer than this browser's localStorage
+    try {
+      const file = await localFileHandle.getFile();
+      const text = await file.text();
+      const diskDB = JSON.parse(text);
+      if (diskDB && Array.isArray(diskDB.inventory) && (diskDB.lastModified || 0) > (state.lastModified || 0) + 2000) {
+        const useDisk = confirm(
+          `"${localFileHandle.name}" on disk is newer than this browser's copy.\n\n` +
+          `• File on disk: ${new Date(diskDB.lastModified).toLocaleString()}\n` +
+          `• This browser: ${new Date(state.lastModified).toLocaleString()}\n\n` +
+          `Click OK to LOAD the newer file from disk, or Cancel to overwrite the file with this browser's data.`
+        );
+        if (useDisk) {
+          diskDB.shop = ensureShopBlades(diskDB.shop);
+          diskDB.projects = (diskDB.projects || []).map(ensureProjectShape);
+          state = { ...buildDefaultState(), ...diskDB };
+          applyThemeAndModes();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (typeof renderAll === "function") renderAll();
+          localFileLastSavedAt = Date.now();
+          updateLocalFileUI(`Reconnected and loaded newer data from "${localFileHandle.name}".`);
+          return;
+        }
+      }
+    } catch (e) {}
+
+    await writeStateToLocalFile();
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      updateLocalFileUI("Could not reconnect file: " + e.message);
+    }
+  }
+}
+
+async function writeStateToLocalFile() {
+  if (!localFileHandle || !localFilePermissionGranted || window.isTestMode) return;
+  try {
+    const writable = await localFileHandle.createWritable();
+    await writable.write(JSON.stringify(state, null, 2));
+    await writable.close();
+    localFileLastSavedAt = Date.now();
+    updateLocalFileUI();
+  } catch (e) {
+    localFilePermissionGranted = false;
+    updateLocalFileUI(`Auto-save paused for "${localFileHandle.name}" (${e.message}). Click Reconnect or use Browser Auto-Save.`);
+  }
+}
+
+function manualLocalFileSave() {
+  if (localFileHandle && localFilePermissionGranted) {
+    writeStateToLocalFile();
+  } else if (localFileHandle) {
+    reconnectLocalDatabaseFile();
+  } else {
+    createLocalDatabaseFile();
+  }
+}
+
+async function unlinkLocalDatabaseFile() {
+  localFileHandle = null;
+  localFilePermissionGranted = false;
+  localFileLastSavedAt = 0;
+  await clearLocalHandleFromIDB();
+  updateLocalFileUI("Unlinked local file. CutFlow continues auto-saving to browser storage.");
 }
