@@ -713,33 +713,38 @@ function buildBoardSVG(b, bIdx, opts = {}) {
   if (tL > 0) inner += `<rect x="${pad}" y="${pad}" width="${tL * scale}" height="${b.width * scale}" fill="url(#trim_${patKey})" />`;
   if (tR > 0) inner += `<rect x="${sx(b.length - tR)}" y="${pad}" width="${tR * scale}" height="${b.width * scale}" fill="url(#trim_${patKey})" />`;
 
-  const edgeText = (e) => e === "rough" ? "ROUGH" : e === "endtrim" ? "END-TRIM" : e === "trim" ? "TRIM" : "STRAIGHT";
-  const clickTop = interactive ? `class="edge-zone" onclick="cycleBoardEdge('${b.instanceUid}','top')"` : "";
-  const clickBot = interactive ? `class="edge-zone" onclick="cycleBoardEdge('${b.instanceUid}','bottom')"` : "";
-  const clickL = interactive ? `class="edge-zone" onclick="cycleBoardEdge('${b.instanceUid}','left')"` : "";
-  const clickR = interactive ? `class="edge-zone" onclick="cycleBoardEdge('${b.instanceUid}','right')"` : "";
+  const edgeText = (e) => typeof getEdgeProfileLabel === "function" ? getEdgeProfileLabel(e) : (e || "STRAIGHT").toUpperCase();
+  const isRoughCol = (e) => typeof isRoughLikeEdge === "function" ? isRoughLikeEdge(e) : e === "rough";
+  const clickTop = interactive ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'board','${b.instanceUid}','top')"` : "";
+  const clickBot = interactive ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'board','${b.instanceUid}','bottom')"` : "";
+  const clickL = interactive ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'board','${b.instanceUid}','left')"` : "";
+  const clickR = interactive ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'board','${b.instanceUid}','right')"` : "";
 
   inner += `
     <g ${clickTop}>
+      <rect class="${interactive ? 'edge-hit-band' : ''}" x="${pad}" y="${pad - 5}" width="${b.length * scale}" height="12" />
       <rect x="${pad}" y="${pad - 19}" width="${b.length * scale}" height="17" fill="transparent" />
-      <text x="${pad + (b.length * scale) / 2}" y="${pad - 7}" text-anchor="middle" font-size="10" font-weight="700" fill="${b.edges.top === 'rough' ? 'var(--accent)' : 'var(--muted)'}">
-        Top: ${edgeText(b.edges.top)}${interactive ? ' (click)' : ''} • ⇄ Grain Length: ${formatFraction(b.length)}
+      <text x="${pad + (b.length * scale) / 2}" y="${pad - 7}" text-anchor="middle" font-size="10" font-weight="700" fill="${isRoughCol(b.edges.top) ? 'var(--accent)' : 'var(--muted)'}">
+        Top: ${edgeText(b.edges.top)}${interactive ? ' ▾' : ''} • ⇄ Grain Length: ${formatFraction(b.length)}
       </text>
     </g>
     <g ${clickBot}>
+      <rect class="${interactive ? 'edge-hit-band' : ''}" x="${pad}" y="${pad + b.width * scale - 7}" width="${b.length * scale}" height="12" />
       <rect x="${pad}" y="${pad + b.width * scale + 2}" width="${b.length * scale}" height="18" fill="transparent" />
-      <text x="${pad + (b.length * scale) / 2}" y="${pad + b.width * scale + 15}" text-anchor="middle" font-size="10" font-weight="700" fill="${b.edges.bottom === 'rough' ? 'var(--accent)' : 'var(--success)'}">
-        Bottom (Fence Ref): ${edgeText(b.edges.bottom)}${interactive ? ' (click)' : ''}
+      <text x="${pad + (b.length * scale) / 2}" y="${pad + b.width * scale + 15}" text-anchor="middle" font-size="10" font-weight="700" fill="${isRoughCol(b.edges.bottom) ? 'var(--accent)' : 'var(--success)'}">
+        Bottom (Fence Ref): ${edgeText(b.edges.bottom)}${interactive ? ' ▾' : ''}
       </text>
     </g>
     <g ${clickL}>
+      <rect class="${interactive ? 'edge-hit-band' : ''}" x="${pad - 5}" y="${pad}" width="12" height="${b.width * scale}" />
       <text x="${pad - 9}" y="${pad + (b.width * scale) / 2}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)" transform="rotate(-90 ${pad - 9} ${pad + (b.width * scale) / 2})">
-        ⇅ ${formatFraction(b.width)} (${edgeText(b.edges.left)})
+        ⇅ ${formatFraction(b.width)} (${edgeText(b.edges.left)})${interactive ? ' ▾' : ''}
       </text>
     </g>
     <g ${clickR}>
+      <rect class="${interactive ? 'edge-hit-band' : ''}" x="${pad + b.length * scale - 7}" y="${pad}" width="12" height="${b.width * scale}" />
       <text x="${pad + b.length * scale + 11}" y="${pad + (b.width * scale) / 2}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)" transform="rotate(90 ${pad + b.length * scale + 11} ${pad + (b.width * scale) / 2})">
-        Right: ${edgeText(b.edges.right)}
+        Right: ${edgeText(b.edges.right)}${interactive ? ' ▾' : ''}
       </text>
     </g>
   `;
@@ -802,11 +807,19 @@ function buildBoardSVG(b, bIdx, opts = {}) {
       ? `${inclusionTierMeta(tier).short}: ${ka.label} (Drag to move, click to edit or delete)`
       : `${inclusionTierMeta(tier).short}: ${ka.label} (Unlock snapshot in Project Planner to edit)`;
 
+    const handles = interactive ? `
+      <circle class="ka-resize-handle ka-layout-handle" data-board="${b.instanceUid}" data-ka="${ka.id}" data-corner="nw" cx="${rx}" cy="${ry}" r="4.2" style="cursor:nwse-resize;" />
+      <circle class="ka-resize-handle ka-layout-handle" data-board="${b.instanceUid}" data-ka="${ka.id}" data-corner="ne" cx="${rx + rw}" cy="${ry}" r="4.2" style="cursor:nesw-resize;" />
+      <circle class="ka-resize-handle ka-layout-handle" data-board="${b.instanceUid}" data-ka="${ka.id}" data-corner="sw" cx="${rx}" cy="${ry + rh}" r="4.2" style="cursor:nesw-resize;" />
+      <circle class="ka-resize-handle ka-layout-handle" data-board="${b.instanceUid}" data-ka="${ka.id}" data-corner="se" cx="${rx + rw}" cy="${ry + rh}" r="4.2" style="cursor:nwse-resize;" />
+    ` : "";
+
     inner += `
       <g ${kaCls}>
         <title>${esc(kaTip)}</title>
-        <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-width="1.8" ${dash ? `stroke-dasharray="${dash}"` : ""} />
-        <text x="${rx + rw / 2}" y="${ry + rh / 2 + 3}" text-anchor="middle" font-size="8.8" font-weight="800" fill="${txtCol}" pointer-events="none">${tierBadge}: ${esc(ka.label)}</text>
+        <rect class="ka-body-rect" x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-width="1.8" ${dash ? `stroke-dasharray="${dash}"` : ""} />
+        <text class="ka-body-text" x="${rx + rw / 2}" y="${ry + rh / 2 + 3}" text-anchor="middle" font-size="8.8" font-weight="800" fill="${txtCol}" pointer-events="none">${tierBadge}: ${esc(ka.label)}</text>
+        ${handles}
       </g>
     `;
   });
@@ -1019,33 +1032,39 @@ function buildStockModalSVG(draft, keepAways) {
   if (tL > 0) inner += `<rect x="${pad}" y="${topY}" width="${tL * scale}" height="${boardPxH}" fill="url(#sm_trim)" pointer-events="none" />`;
   if (tR > 0) inner += `<rect x="${sx(bLen - tR)}" y="${topY}" width="${tR * scale}" height="${boardPxH}" fill="url(#sm_trim)" pointer-events="none" />`;
 
-  const eLbl = v => v === "rough" ? "ROUGH" : v === "endtrim" ? "END-TRIM" : v === "trim" ? "TRIM" : "STRAIGHT";
+  const eLbl = v => typeof getEdgeProfileLabel === "function" ? getEdgeProfileLabel(v) : (v || "STRAIGHT").toUpperCase();
+  const isRoughM = v => typeof isRoughLikeEdge === "function" ? isRoughLikeEdge(v) : v === "rough";
   const isSolidDraft = (draft.stockType || "solid") === "solid";
-  const clickTopM = isSolidDraft ? `class="edge-zone" onclick="cycleModalEdge('top')"` : "";
-  const clickBotM = isSolidDraft ? `class="edge-zone" onclick="cycleModalEdge('bottom')"` : "";
-  const clickLeftM = isSolidDraft ? `class="edge-zone" onclick="cycleModalEdge('left')"` : "";
-  const clickRightM = isSolidDraft ? `class="edge-zone" onclick="cycleModalEdge('right')"` : "";
+  const clickTopM = isSolidDraft ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'modal','','top')"` : "";
+  const clickBotM = isSolidDraft ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'modal','','bottom')"` : "";
+  const clickLeftM = isSolidDraft ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'modal','','left')"` : "";
+  const clickRightM = isSolidDraft ? `class="edge-zone" onclick="openEdgeProfilePicker(event,'modal','','right')"` : "";
+
   inner += `
     <g ${clickTopM}>
+      ${isSolidDraft ? `<rect class="edge-hit-band" x="${pad}" y="${topY - 5}" width="${bLen * scale}" height="12"><title>Click to change Top Edge profile</title></rect>` : ""}
       <rect x="${pad}" y="${topY - 20}" width="${bLen * scale}" height="18" fill="transparent" />
-      <text x="${pad + (bLen * scale) / 2}" y="${topY - 8}" text-anchor="middle" font-size="10" font-weight="700" fill="${e.top === 'rough' ? 'var(--accent)' : 'var(--muted)'}">
-        Top: ${eLbl(e.top)}${isSolidDraft ? ' (click)' : ''} • ⇄ Grain Length: ${formatFraction(bLen)}
+      <text x="${pad + (bLen * scale) / 2}" y="${topY - 8}" text-anchor="middle" font-size="10" font-weight="700" fill="${isRoughM(e.top) ? 'var(--accent)' : 'var(--muted)'}">
+        Top: ${eLbl(e.top)}${isSolidDraft ? ' ▾' : ''} • ⇄ Grain Length: ${formatFraction(bLen)}
       </text>
     </g>
     <g ${clickBotM}>
+      ${isSolidDraft ? `<rect class="edge-hit-band" x="${pad}" y="${topY + boardPxH - 7}" width="${bLen * scale}" height="12"><title>Click to change Bottom Edge profile</title></rect>` : ""}
       <rect x="${pad}" y="${topY + boardPxH + 2}" width="${bLen * scale}" height="18" fill="transparent" />
-      <text x="${pad + (bLen * scale) / 2}" y="${topY + boardPxH + 15}" text-anchor="middle" font-size="10" font-weight="700" fill="${e.bottom === 'rough' ? 'var(--accent)' : 'var(--success)'}">
-        Bottom (Fence Ref): ${eLbl(e.bottom)}${isSolidDraft ? ' (click)' : ''} • X = 0 at Left, Y = 0 at Bottom
+      <text x="${pad + (bLen * scale) / 2}" y="${topY + boardPxH + 15}" text-anchor="middle" font-size="10" font-weight="700" fill="${isRoughM(e.bottom) ? 'var(--accent)' : 'var(--success)'}">
+        Bottom (Fence Ref): ${eLbl(e.bottom)}${isSolidDraft ? ' ▾' : ''} • X = 0 at Left, Y = 0 at Bottom
       </text>
     </g>
     <g ${clickLeftM}>
+      ${isSolidDraft ? `<rect class="edge-hit-band" x="${pad - 5}" y="${topY}" width="12" height="${boardPxH}"><title>Click to change Left End profile</title></rect>` : ""}
       <text x="${pad - 10}" y="${topY + boardPxH / 2}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--muted)" transform="rotate(-90 ${pad - 10} ${topY + boardPxH / 2})">
-        ⇅ ${formatFraction(bWid)} (${eLbl(e.left)})
+        ⇅ ${formatFraction(bWid)} (${eLbl(e.left)})${isSolidDraft ? ' ▾' : ''}
       </text>
     </g>
     <g ${clickRightM}>
+      ${isSolidDraft ? `<rect class="edge-hit-band" x="${pad + bLen * scale - 7}" y="${topY}" width="12" height="${boardPxH}"><title>Click to change Right End profile</title></rect>` : ""}
       <text x="${pad + bLen * scale + 11}" y="${topY + boardPxH / 2}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted)" transform="rotate(90 ${pad + bLen * scale + 11} ${topY + boardPxH / 2})">
-        Right: ${eLbl(e.right)}
+        Right: ${eLbl(e.right)}${isSolidDraft ? ' ▾' : ''}
       </text>
     </g>
   `;
@@ -1059,9 +1078,13 @@ function buildStockModalSVG(draft, keepAways) {
     const badge = tier === "avoid" ? "T1" : tier === "nocut" ? "T2" : "T3";
     inner += `
       <g class="ka-drag-rect" data-ka-idx="${idx}">
-        <title>${esc(tm.short)}: ${esc(ka.label)} — Drag to reposition</title>
-        <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}" fill-opacity="${fillOp}" stroke="${tm.color}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ""} />
-        <text x="${rx + rw / 2}" y="${ry + rh / 2 + 3}" text-anchor="middle" font-size="9" font-weight="800" fill="${tier === 'avoid' ? '#7f1d1d' : tm.color}" pointer-events="none">${badge}: ${esc(ka.label)}</text>
+        <title>${esc(tm.short)}: ${esc(ka.label)} — Drag center to move, drag corners to resize</title>
+        <rect class="ka-body-rect" x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}" fill-opacity="${fillOp}" stroke="${tm.color}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ""} />
+        <text class="ka-body-text" x="${rx + rw / 2}" y="${ry + rh / 2 + 3}" text-anchor="middle" font-size="9" font-weight="800" fill="${tier === 'avoid' ? '#7f1d1d' : tm.color}" pointer-events="none">${badge}: ${esc(ka.label)}</text>
+        <circle class="ka-resize-handle ka-modal-handle" data-ka-idx="${idx}" data-corner="nw" cx="${rx}" cy="${ry}" r="4.5" style="cursor:nwse-resize;" />
+        <circle class="ka-resize-handle ka-modal-handle" data-ka-idx="${idx}" data-corner="ne" cx="${rx + rw}" cy="${ry}" r="4.5" style="cursor:nesw-resize;" />
+        <circle class="ka-resize-handle ka-modal-handle" data-ka-idx="${idx}" data-corner="sw" cx="${rx}" cy="${ry + rh}" r="4.5" style="cursor:nesw-resize;" />
+        <circle class="ka-resize-handle ka-modal-handle" data-ka-idx="${idx}" data-corner="se" cx="${rx + rw}" cy="${ry + rh}" r="4.5" style="cursor:nwse-resize;" />
       </g>
     `;
   });
@@ -1258,10 +1281,25 @@ function attachSVGInteractions() {
       };
     });
 
-    // Drag-to-Move & Click-to-Edit Inclusions Directly on Cut Layout (#7)
+    // Drag-to-Move, Corner-Resize & Click-to-Edit Inclusions Directly on Cut Layout (#7 + Resizable)
     svg.querySelectorAll(".ka-layout-rect").forEach(g => {
       const kaId = g.dataset.ka;
-      let dragging = false, moved = false, startClientX = 0, startClientY = 0, offX = 0, offY = 0;
+      let mode = null; // "move" | "nw" | "ne" | "sw" | "se"
+      let moved = false, startClientX = 0, startClientY = 0, offX = 0, offY = 0;
+
+      const updateKaVisual = (ka) => {
+        const rx = pad + ka.x * scale, ry = pad + (bWid - (ka.y + ka.h)) * scale;
+        const rw = Math.max(4, ka.w * scale), rh = Math.max(4, ka.h * scale);
+        const rEl = g.querySelector(".ka-body-rect"), tEl = g.querySelector(".ka-body-text");
+        if (rEl) { rEl.setAttribute("x", rx); rEl.setAttribute("y", ry); rEl.setAttribute("width", rw); rEl.setAttribute("height", rh); }
+        if (tEl) { tEl.setAttribute("x", rx + rw / 2); tEl.setAttribute("y", ry + rh / 2 + 3); }
+        const hNW = g.querySelector('[data-corner="nw"]'), hNE = g.querySelector('[data-corner="ne"]');
+        const hSW = g.querySelector('[data-corner="sw"]'), hSE = g.querySelector('[data-corner="se"]');
+        if (hNW) { hNW.setAttribute("cx", rx); hNW.setAttribute("cy", ry); }
+        if (hNE) { hNE.setAttribute("cx", rx + rw); hNE.setAttribute("cy", ry); }
+        if (hSW) { hSW.setAttribute("cx", rx); hSW.setAttribute("cy", ry + rh); }
+        if (hSE) { hSE.setAttribute("cx", rx + rw); hSE.setAttribute("cy", ry + rh); }
+      };
 
       g.onpointerdown = (e) => {
         e.stopPropagation();
@@ -1269,7 +1307,9 @@ function attachSVGInteractions() {
         const ka = b?.keepAways.find(k => k.id === kaId);
         if (!b || !ka) return;
         pushUndoSnapshot();
-        dragging = true; moved = false;
+        const handleEl = e.target.closest(".ka-layout-handle");
+        mode = handleEl ? handleEl.dataset.corner : "move";
+        moved = false;
         startClientX = e.clientX; startClientY = e.clientY;
         const pt = toBoardCoords(e);
         offX = pt.x - ka.x; offY = pt.y - ka.y;
@@ -1277,27 +1317,40 @@ function attachSVGInteractions() {
       };
 
       g.onpointermove = (e) => {
-        if (!dragging) return;
+        if (!mode) return;
         const b = proj.layout.boards.find(x => x.instanceUid === bUid);
         const ka = b?.keepAways.find(k => k.id === kaId);
         if (!b || !ka) return;
-        if (Math.hypot(e.clientX - startClientX, e.clientY - startClientY) > 4) moved = true;
+        if (Math.hypot(e.clientX - startClientX, e.clientY - startClientY) > 3) moved = true;
         if (!moved) return;
         const pt = toBoardCoords(e);
-        ka.x = snapVal(Math.max(0, Math.min(bLen - ka.w, pt.x - offX)));
-        ka.y = snapVal(Math.max(0, Math.min(bWid - ka.h, pt.y - offY)));
-        const rx = pad + ka.x * scale, ry = pad + (bWid - (ka.y + ka.h)) * scale;
-        const rEl = g.querySelector("rect"), tEl = g.querySelector("text");
-        if (rEl) { rEl.setAttribute("x", rx); rEl.setAttribute("y", ry); }
-        if (tEl) { tEl.setAttribute("x", rx + (ka.w * scale) / 2); tEl.setAttribute("y", ry + (ka.h * scale) / 2 + 3); }
+        const minSz = 0.25;
+
+        if (mode === "move") {
+          ka.x = snapVal(Math.max(0, Math.min(bLen - ka.w, pt.x - offX)));
+          ka.y = snapVal(Math.max(0, Math.min(bWid - ka.h, pt.y - offY)));
+        } else {
+          let x1 = ka.x, x2 = ka.x + ka.w, y1 = ka.y, y2 = ka.y + ka.h;
+          const cx = Math.max(0, Math.min(bLen, pt.x));
+          const cy = Math.max(0, Math.min(bWid, pt.y));
+          if (mode === "nw" || mode === "sw") x1 = Math.min(x2 - minSz, cx);
+          if (mode === "ne" || mode === "se") x2 = Math.max(x1 + minSz, cx);
+          if (mode === "nw" || mode === "ne") y2 = Math.max(y1 + minSz, cy);
+          if (mode === "sw" || mode === "se") y1 = Math.min(y2 - minSz, cy);
+          ka.x = snapVal(x1); ka.y = snapVal(y1);
+          ka.w = Math.max(minSz, snapVal(x2 - x1));
+          ka.h = Math.max(minSz, snapVal(y2 - y1));
+        }
+        updateKaVisual(ka);
       };
 
       g.onpointerup = (e) => {
-        if (!dragging) return;
-        dragging = false;
+        if (!mode) return;
+        const wasMove = mode === "move";
+        mode = null;
         if (!moved) {
           layoutUndoStack.pop(); updateUndoRedoButtons();
-          openInclusionEditMenu(e, bUid, kaId);
+          if (wasMove) openInclusionEditMenu(e, bUid, kaId);
           return;
         }
         const b = proj.layout.boards.find(x => x.instanceUid === bUid);
@@ -1305,7 +1358,7 @@ function attachSVGInteractions() {
         const invB = b ? state.inventory.find(x => x.uid === b.sourceUid) : null;
         if (ka && invB) {
           const invKa = (invB.keepAways || []).find(k => k.id === kaId);
-          if (invKa) { invKa.x = ka.x; invKa.y = ka.y; }
+          if (invKa) { invKa.x = ka.x; invKa.y = ka.y; invKa.w = ka.w; invKa.h = ka.h; }
         }
         invalidateCutListGate(proj);
         recomputeCutsAndOffcuts();
@@ -1316,6 +1369,107 @@ function attachSVGInteractions() {
       };
     });
   });
+}
+
+// =========================================================================
+// FLOATING EDGE PROFILE PICKER (WORKS IN EDIT STOCK MODAL & CUT LAYOUT)
+// =========================================================================
+function getOrCreateEdgePickerMenu() {
+  let menu = document.getElementById("edgeProfilePickerMenu");
+  if (!menu) {
+    menu = document.createElement("div");
+    menu.id = "edgeProfilePickerMenu";
+    menu.className = "help-popover";
+    menu.style.width = "250px";
+    document.body.appendChild(menu);
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#edgeProfilePickerMenu") && !e.target.closest(".edge-zone")) {
+        menu.classList.remove("open");
+      }
+    });
+  }
+  return menu;
+}
+
+function openEdgeProfilePicker(evt, mode, boardUid, side) {
+  evt.stopPropagation();
+  if (mode === "modal" && typeof stockModalDrawMode !== "undefined" && stockModalDrawMode) return;
+  if (mode === "board") {
+    const proj = getActiveProject();
+    if (!proj || !proj.layout || proj.production?.snapshotLocked) return;
+  }
+
+  const isEnd = side === "left" || side === "right";
+  const sideLabel = side === "top" ? "Top Edge" : side === "bottom" ? "Bottom Edge (Fence Ref)" : side === "left" ? "Left End" : "Right End";
+  const options = isEnd
+    ? [
+        { val: "straight", label: 'Square (0" trim)' },
+        { val: "endtrim", label: 'Light End-Trim (1/2")' },
+        { val: "checked", label: 'Checked / Snipe End (1")' },
+        { val: "checked_heavy", label: 'Heavy End Checks (2")' }
+      ]
+    : [
+        { val: "straight", label: 'Straight / Factory (0")' },
+        { val: "jointed", label: 'Jointed / Glue-Ready (0")' },
+        { val: "trim", label: 'Factory Trim (1/4")' },
+        { val: "rough", label: 'Rough / Sawn (1/2")' },
+        { val: "live", label: 'Live Edge / Wane (1")' },
+        { val: "live_heavy", label: 'Heavy Live Edge / Bark (1 1/2")' }
+      ];
+
+  let currentVal = "straight";
+  if (mode === "modal") {
+    const idMap = { top: "edgeTop", bottom: "edgeBottom", left: "edgeLeft", right: "edgeRight" };
+    currentVal = document.getElementById(idMap[side])?.value || "straight";
+  } else {
+    const b = getActiveProject()?.layout?.boards.find(x => x.instanceUid === boardUid);
+    currentVal = b?.edges?.[side] || "straight";
+  }
+
+  const menu = getOrCreateEdgePickerMenu();
+  menu.innerHTML = `
+    <div class="help-popover-header">
+      <strong>${esc(sideLabel)} Profile</strong>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('edgeProfilePickerMenu').classList.remove('open')">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      ${options.map(opt => `
+        <button type="button" class="btn btn-sm ${currentVal === opt.val ? 'btn-primary' : ''}" style="justify-content:flex-start;" onclick="applyEdgeProfileChoice('${mode}','${boardUid}','${side}','${opt.val}')">
+          ${esc(opt.label)}
+        </button>
+      `).join("")}
+    </div>
+  `;
+  menu.classList.add("open");
+  const left = Math.max(12, Math.min(window.innerWidth - 265, evt.clientX - 115));
+  const top = Math.max(12, Math.min(window.innerHeight - 280, evt.clientY + 10));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
+function applyEdgeProfileChoice(mode, boardUid, side, val) {
+  document.getElementById("edgeProfilePickerMenu")?.classList.remove("open");
+  if (mode === "modal") {
+    const idMap = { top: "edgeTop", bottom: "edgeBottom", left: "edgeLeft", right: "edgeRight" };
+    const el = document.getElementById(idMap[side]);
+    if (el) el.value = val;
+    if (typeof renderStockModalPreview === "function") renderStockModalPreview();
+    return;
+  }
+  const proj = getActiveProject();
+  const b = proj?.layout?.boards.find(x => x.instanceUid === boardUid);
+  if (!b) return;
+  pushUndoSnapshot();
+  b.edges[side] = val;
+  const invB = state.inventory.find(x => x.uid === b.sourceUid);
+  if (invB) invB.edges[side] = val;
+  invalidateCutListGate(proj);
+  recomputeCutsAndOffcuts();
+  saveState();
+  if (typeof updateWorkflowBarUI === "function") updateWorkflowBarUI();
+  renderDiagrams();
+  renderBatchedCutList();
+  if (typeof renderInventory === "function") renderInventory();
 }
 
 function getOrCreateInclusionEditMenu() {

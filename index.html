@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CutFlow v2.2 — Saw-Aware Woodworking Cut Planner &amp; Production Runner</title>
+  <link rel="icon" type="image/jpeg" href="CutFlow.jpg" />
+  <link rel="apple-touch-icon" href="CutFlow.jpg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -27,7 +29,7 @@
   <header class="app-header">
     <div class="header-group-left">
       <div class="brand" onclick="returnToWorkflow()" style="cursor:pointer;" title="Return to active project workflow">
-        <div class="brand-mark" aria-hidden="true">CF</div>
+        <img src="CutFlow.jpg" alt="CutFlow" class="brand-logo" />
         <div>
           <h1>CutFlow <span class="ver-tag">v2.2</span></h1>
           <span class="sub">Woodworking Cut Planner &amp; Production Runner</span>
@@ -50,8 +52,17 @@
       </button>
     </div>
 
-    <!-- COMPACT RIGHT UTILITIES -->
+    <!-- COMPACT RIGHT UTILITIES (WITH QUICK UNITS + STEP INCREMENT) -->
     <div class="header-actions">
+      <div class="header-units-pill" title="Active measurement units &amp; stepper arrow increment">
+        <select id="headerUnitSelect" aria-label="Measurement Units" onchange="changeUnitSystem(this.value)">
+          <option value="imperial_16">in (1/16")</option>
+          <option value="imperial_32">in (1/32")</option>
+          <option value="metric_mm">mm</option>
+          <option value="metric_cm">cm</option>
+        </select>
+        <select id="headerStepSelect" aria-label="Dimension Step Increment" onchange="changeDimStepIncrement(this.value)"></select>
+      </div>
       <button class="btn btn-dark btn-sm" id="testModeBtn" onclick="toggleTestMode()" title="Try sample shop &amp; tutorial without touching your real data">Tutorial Mode</button>
       <button class="btn btn-primary btn-sm" onclick="openPrintModal()" title="Print Shop Sheets &amp; Labels">Print</button>
       <button class="btn btn-dark btn-sm" onclick="openHelpModal()" title="Help, Reference &amp; Guided Walkthroughs">? Help</button>
@@ -214,12 +225,13 @@
       </div>
     </div>
 
-    <!-- ADD FINISHED PART FORM -->
+    <!-- ADD / EDIT FINISHED PART FORM -->
     <div class="card" id="addPartCard">
+      <input type="hidden" id="editPartUid" value="" />
       <div class="card-header">
         <div>
-          <h3 style="margin:0;">Add Finished Part</h3>
-          <span class="muted-sm" id="partUnitsHint">Numbers &amp; fractions only (e.g. <code>18 3/16</code>, <code>3/4</code>, or decimals). Change Imperial / Metric anytime in <strong>⚙ Settings</strong>.</span>
+          <h3 id="partFormTitle" style="margin:0;">Add Finished Part</h3>
+          <span class="muted-sm" id="partUnitsHint">Numbers &amp; fractions only (e.g. <code>18 3/16</code>, <code>3/4</code>, or decimals). Change Units &amp; Stepper Increment in the top header or <strong>⚙ Settings</strong>.</span>
         </div>
         <button class="btn btn-sm" onclick="resetPartForm()">Reset Form</button>
       </div>
@@ -448,14 +460,18 @@
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-        <button class="btn btn-primary" onclick="addPart()">+ Add Part to Project</button>
+        <button type="button" class="btn" id="cancelEditPartBtn" style="display:none;" onclick="resetPartForm()">Cancel Edit</button>
+        <button type="button" class="btn btn-primary" id="savePartBtn" onclick="addPart()">+ Add Part to Project</button>
       </div>
     </div>
 
     <!-- NEEDED PARTS LIST -->
     <div class="card">
       <div class="card-header">
-        <h3 style="margin:0;">Project Parts List (Master Key)</h3>
+        <div>
+          <h3 style="margin:0;">Project Parts List (Master Key)</h3>
+          <span class="muted-sm">Click any row or <strong>Edit</strong> to modify dimensions, material, grain group, or composite options.</span>
+        </div>
         <div class="toolbar-row">
           <button class="btn btn-sm" onclick="printMasterPartsKeyOnly()">Print Master Parts Key</button>
           <button class="btn btn-primary btn-sm" onclick="runOptimizer(true)">Optimize &amp; Open Cut Layout →</button>
@@ -981,36 +997,46 @@
     </div>
 
     <div id="stEdgesWrap" class="sub-panel" style="margin-bottom:12px;">
-      <div class="sub-panel-title">Edge Designations (S3S Straight Reference vs. Rough/Trim) <span class="help-q" data-help="edgeDesignations">?</span></div>
+      <div class="sub-panel-title">Edge Profiles (Click Any Edge on the Board Preview Below or Pick Here) <span class="help-q" data-help="edgeDesignations">?</span></div>
       <div class="grid-4">
         <div>
           <label>Bottom Edge (Fence Ref)</label>
           <select id="edgeBottom" onchange="renderStockModalPreview()">
-            <option value="straight">Straight / Factory</option>
-            <option value="rough">Rough / Live (1/2" trim)</option>
+            <option value="straight">Straight / Factory (0")</option>
+            <option value="jointed">Jointed / Glue-Ready (0")</option>
             <option value="trim">Factory Trim (1/4")</option>
+            <option value="rough">Rough / Sawn (1/2")</option>
+            <option value="live">Live Edge / Wane (1")</option>
+            <option value="live_heavy">Heavy Live Edge / Bark (1 1/2")</option>
           </select>
         </div>
         <div>
           <label>Top Edge</label>
           <select id="edgeTop" onchange="renderStockModalPreview()">
-            <option value="straight">Straight / Factory</option>
-            <option value="rough">Rough / Live (1/2" trim)</option>
+            <option value="straight">Straight / Factory (0")</option>
+            <option value="jointed">Jointed / Glue-Ready (0")</option>
             <option value="trim">Factory Trim (1/4")</option>
+            <option value="rough">Rough / Sawn (1/2")</option>
+            <option value="live">Live Edge / Wane (1")</option>
+            <option value="live_heavy">Heavy Live Edge / Bark (1 1/2")</option>
           </select>
         </div>
         <div>
           <label>Left End</label>
           <select id="edgeLeft" onchange="renderStockModalPreview()">
-            <option value="straight">Square</option>
-            <option value="endtrim">End-Trim (1/2")</option>
+            <option value="straight">Square (0")</option>
+            <option value="endtrim">Light End-Trim (1/2")</option>
+            <option value="checked">Checked / Snipe End (1")</option>
+            <option value="checked_heavy">Heavy End Checks (2")</option>
           </select>
         </div>
         <div>
           <label>Right End</label>
           <select id="edgeRight" onchange="renderStockModalPreview()">
-            <option value="straight">Square</option>
-            <option value="endtrim">End-Trim (1/2")</option>
+            <option value="straight">Square (0")</option>
+            <option value="endtrim">Light End-Trim (1/2")</option>
+            <option value="checked">Checked / Snipe End (1")</option>
+            <option value="checked_heavy">Heavy End Checks (2")</option>
           </select>
         </div>
       </div>
@@ -1084,14 +1110,20 @@
     <div class="grid-2" style="margin-bottom:14px;">
       <div class="sub-panel">
         <div class="sub-panel-title">Display &amp; Measurement Units</div>
-        <div style="margin-bottom:10px;">
-          <label>Measurement Units &amp; Rounding</label>
-          <select id="unitSystemSelect" onchange="changeUnitSystem(this.value)">
-            <option value="imperial_16" selected>Imperial — Inches (1/16")</option>
-            <option value="imperial_32">Imperial — Inches (1/32")</option>
-            <option value="metric_mm">Metric — Millimeters (mm)</option>
-            <option value="metric_cm">Metric — Centimeters (cm)</option>
-          </select>
+        <div class="grid-2" style="gap:8px;margin-bottom:10px;">
+          <div>
+            <label>Measurement Units</label>
+            <select id="unitSystemSelect" onchange="changeUnitSystem(this.value)">
+              <option value="imperial_16" selected>Imperial — Inches (1/16")</option>
+              <option value="imperial_32">Imperial — Inches (1/32")</option>
+              <option value="metric_mm">Metric — Millimeters (mm)</option>
+              <option value="metric_cm">Metric — Centimeters (cm)</option>
+            </select>
+          </div>
+          <div>
+            <label>Stepper Arrow Increment</label>
+            <select id="settingsDimStepSelect" onchange="changeDimStepIncrement(this.value)"></select>
+          </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           <label class="inline-check">
@@ -1128,22 +1160,29 @@
     </div>
 
     <div class="sub-panel">
-      <div class="sub-panel-title">Google Drive Auto-Sync <span class="badge" id="syncStatusText" style="margin-left:6px;">Local Storage</span></div>
-      <p class="muted-sm" style="margin-top:0;">
-        Sign in with Google to auto-sync your Stock Manager, My Shop tools &amp; blades, projects, and paused Production Mode progress to <code>cutflow-shop-db.json</code> in Google Drive.
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div class="sub-panel-title" style="margin:0;">Google Drive Cloud Sync</div>
+        <span class="badge" id="syncStatusText">Local Storage</span>
+      </div>
+      <p class="muted-sm" style="margin-top:0;margin-bottom:10px;">
+        Keep your Stock Manager, My Shop tools, and projects backed up automatically to <code>cutflow-shop-db.json</code> in your own Google Drive.
       </p>
-      <div style="margin-bottom:10px;">
-        <label>Google OAuth Client ID <span class="help-q" data-help="googleClientId">?</span></label>
-        <input type="text" id="googleClientIdInput" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" />
+      <div id="driveFileProtoNotice" class="alert alert-warn" style="display:none;font-size:12px;margin-bottom:10px;">
+        Opened from a local file (<code>file://</code>). Open CutFlow from your hosted <code>https://</code> link to sign in with Google.
       </div>
       <div class="toolbar-row" style="margin-bottom:10px;">
-        <button class="btn btn-primary btn-sm" onclick="connectGoogleDrive()">Sign in with Google</button>
-        <button class="btn btn-sm" onclick="manualDriveSync()">Sync Now</button>
-        <button class="btn btn-sm" onclick="disconnectGoogleDrive()">Sign Out</button>
+        <button class="btn btn-primary btn-sm" id="driveSignInBtn" onclick="connectGoogleDrive()">Sign in with Google</button>
+        <button class="btn btn-sm" id="driveSyncNowBtn" style="display:none;" onclick="manualDriveSync()">↻ Sync Now</button>
+        <button class="btn btn-sm" id="driveSignOutBtn" style="display:none;" onclick="disconnectGoogleDrive()">Sign Out</button>
       </div>
-      <div id="driveLog" class="alert alert-info" style="font-size:12px;margin-bottom:0;">
-        Status: Running on local browser storage. Ready for Google Drive sync once hosted over HTTPS.
-      </div>
+      <div id="driveLog" class="muted-sm" style="margin-bottom:6px;"></div>
+      <details id="driveAdvancedDetails" style="margin-top:6px;">
+        <summary class="muted-sm" style="cursor:pointer;user-select:none;">Advanced: Custom OAuth Client ID</summary>
+        <div style="margin-top:8px;">
+          <label>Google OAuth Client ID <span class="help-q" data-help="googleClientId">?</span></label>
+          <input type="text" id="googleClientIdInput" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" />
+        </div>
+      </details>
     </div>
   </div>
 </div>

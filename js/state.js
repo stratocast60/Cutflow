@@ -313,8 +313,165 @@ function initDimInputValidation() {
   }, true);
 }
 
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initDimInputValidation);
-else initDimInputValidation();
+// =========================================================================
+// DIMENSION STEPPER ARROWS (▲ / ▼) & CONFIGURABLE INCREMENT
+// =========================================================================
+function getDimStepOptionsForUnit() {
+  const u = getUnitSystem();
+  if (u === "metric_mm") {
+    return [
+      { val: "1", label: "± 1 mm" },
+      { val: "5", label: "± 5 mm" },
+      { val: "10", label: "± 10 mm" },
+      { val: "25", label: "± 25 mm" }
+    ];
+  }
+  if (u === "metric_cm") {
+    return [
+      { val: "0.1", label: "± 0.1 cm" },
+      { val: "0.5", label: "± 0.5 cm" },
+      { val: "1", label: "± 1 cm" },
+      { val: "5", label: "± 5 cm" }
+    ];
+  }
+  return [
+    { val: "0.0625", label: '± 1/16"' },
+    { val: "0.125", label: '± 1/8"' },
+    { val: "0.25", label: '± 1/4"' },
+    { val: "0.5", label: '± 1/2"' },
+    { val: "1", label: '± 1"' }
+  ];
+}
+
+function getActiveDimStepRawValue() {
+  const u = getUnitSystem();
+  const s = (window.state && state.settings) || {};
+  if (u === "metric_mm") return String(s.dimStepMetricMm || 5);
+  if (u === "metric_cm") return String(s.dimStepMetricCm || 0.5);
+  return String(s.dimStepImperial || 0.125);
+}
+
+function getActiveDimStepInches() {
+  const u = getUnitSystem();
+  const s = (window.state && state.settings) || {};
+  if (u === "metric_mm") return (Number(s.dimStepMetricMm) || 5) / MM_PER_INCH;
+  if (u === "metric_cm") return (Number(s.dimStepMetricCm) || 0.5) / CM_PER_INCH;
+  return Number(s.dimStepImperial) || 0.125;
+}
+
+function syncUnitAndStepControls() {
+  const u = getUnitSystem();
+  const opts = getDimStepOptionsForUnit();
+  const curStep = getActiveDimStepRawValue();
+  const optsHtml = opts.map(o => `<option value="${o.val}" ${o.val === curStep ? "selected" : ""}>${o.label}</option>`).join("");
+
+  ["headerUnitSelect", "unitSystemSelect"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = u;
+  });
+  ["headerStepSelect", "settingsDimStepSelect"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.innerHTML = optsHtml;
+      el.value = curStep;
+    }
+  });
+}
+
+function changeDimStepIncrement(valStr) {
+  const num = parseFloat(valStr);
+  if (isNaN(num) || num <= 0) return;
+  const u = getUnitSystem();
+  if (u === "metric_mm") state.settings.dimStepMetricMm = num;
+  else if (u === "metric_cm") state.settings.dimStepMetricCm = num;
+  else state.settings.dimStepImperial = num;
+  syncUnitAndStepControls();
+  saveState();
+}
+
+function stepDimInput(inputEl, dir) {
+  if (!inputEl || inputEl.disabled || inputEl.readOnly) return;
+  const allowZero = inputEl.dataset.allowZero === "true";
+  const stepIn = getActiveDimStepInches();
+  const curVal = inputEl.value.trim() === "" ? 0 : parseFraction(inputEl.value);
+  let nextVal = curVal + dir * stepIn;
+  const minVal = allowZero ? 0 : Math.min(stepIn, 0.03125);
+  if (nextVal < minVal) nextVal = minVal;
+  nextVal = snapVal(nextVal);
+  inputEl.value = formatFractionPlain(nextVal);
+  inputEl.dataset.userEdited = "true";
+  inputEl.classList.remove("input-invalid");
+  inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+  inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function enhanceDimSteppers(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll("input.dim-input").forEach(inp => {
+    if (inp.closest(".dim-stepper-wrap")) return;
+    const wrap = document.createElement("span");
+    wrap.className = "dim-stepper-wrap";
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+
+    const btns = document.createElement("span");
+    btns.className = "dim-stepper-btns";
+
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "dim-step-btn";
+    up.tabIndex = -1;
+    up.title = "Increase by active step increment";
+    up.textContent = "▲";
+    up.addEventListener("mousedown", e => e.preventDefault());
+    up.addEventListener("click", (e) => { e.preventDefault(); stepDimInput(inp, 1); });
+
+    const dn = document.createElement("button");
+    dn.type = "button";
+    dn.className = "dim-step-btn";
+    dn.tabIndex = -1;
+    dn.title = "Decrease by active step increment";
+    dn.textContent = "▼";
+    dn.addEventListener("mousedown", e => e.preventDefault());
+    dn.addEventListener("click", (e) => { e.preventDefault(); stepDimInput(inp, -1); });
+
+    btns.appendChild(up);
+    btns.appendChild(dn);
+    wrap.appendChild(btns);
+  });
+}
+
+function initDimSteppersObserver() {
+  enhanceDimSteppers(document);
+  document.addEventListener("keydown", (e) => {
+    const el = e.target;
+    if (!el || !el.classList || !el.classList.contains("dim-input")) return;
+    if (e.key === "ArrowUp") { e.preventDefault(); stepDimInput(el, 1); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); stepDimInput(el, -1); }
+  });
+  if (typeof MutationObserver !== "undefined" && document.body) {
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        if (m.addedNodes && m.addedNodes.length) {
+          m.addedNodes.forEach(n => {
+            if (n.nodeType === 1) {
+              if (n.matches && n.matches("input.dim-input")) enhanceDimSteppers(n.parentNode);
+              else enhanceDimSteppers(n);
+            }
+          });
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => { initDimInputValidation(); initDimSteppersObserver(); });
+} else {
+  initDimInputValidation();
+  initDimSteppersObserver();
+}
 
 function uid(prefix = "id") {
   return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
@@ -327,10 +484,33 @@ function esc(str) {
 }
 
 function getEdgeTrim(edgeType) {
-  if (edgeType === "rough") return 0.5;
   if (edgeType === "trim") return 0.25;
+  if (edgeType === "rough") return 0.5;
+  if (edgeType === "live") return 1.0;
+  if (edgeType === "live_heavy") return 1.5;
   if (edgeType === "endtrim") return 0.5;
+  if (edgeType === "checked") return 1.0;
+  if (edgeType === "checked_heavy") return 2.0;
   return 0;
+}
+
+function isRoughLikeEdge(edgeType) {
+  return edgeType === "rough" || edgeType === "live" || edgeType === "live_heavy";
+}
+
+function getEdgeProfileLabel(edgeType) {
+  const map = {
+    straight: "STRAIGHT",
+    jointed: "JOINTED",
+    trim: 'TRIM (1/4")',
+    rough: 'ROUGH (1/2")',
+    live: 'LIVE EDGE (1")',
+    live_heavy: 'HEAVY LIVE (1 1/2")',
+    endtrim: 'END-TRIM (1/2")',
+    checked: 'CHECKED END (1")',
+    checked_heavy: 'HEAVY CHECKS (2")'
+  };
+  return map[edgeType] || "STRAIGHT";
 }
 
 function stockTypeLabel(type) {
@@ -757,6 +937,9 @@ function buildDefaultState() {
     settings: {
       unitSystem: "imperial_16",
       precision: 16,
+      dimStepImperial: 0.125,
+      dimStepMetricMm: 5,
+      dimStepMetricCm: 0.5,
       theme: detectPreferredTheme(),
       tabletMode: false,
       woodTextures: true,
@@ -885,14 +1068,35 @@ function saveState(skipDriveSync = false) {
 // =========================================================================
 // 6. SETTINGS MODAL & DISPLAY CONTROLS
 // =========================================================================
+function updateDriveUI() {
+  const isFileProto = window.location.protocol === "file:";
+  const connected = !!(googleAccessToken && Date.now() < googleTokenExpiresAt - 15000);
+  const notice = document.getElementById("driveFileProtoNotice");
+  const signInBtn = document.getElementById("driveSignInBtn");
+  const syncBtn = document.getElementById("driveSyncNowBtn");
+  const signOutBtn = document.getElementById("driveSignOutBtn");
+  const adv = document.getElementById("driveAdvancedDetails");
+
+  if (notice) notice.style.display = isFileProto ? "block" : "none";
+  if (signInBtn) {
+    signInBtn.style.display = connected ? "none" : "inline-flex";
+    signInBtn.disabled = isFileProto;
+  }
+  if (syncBtn) syncBtn.style.display = connected ? "inline-flex" : "none";
+  if (signOutBtn) signOutBtn.style.display = connected ? "inline-flex" : "none";
+  if (adv && DEFAULT_GOOGLE_CLIENT_ID) adv.open = false;
+}
+
 function openSettingsModal() {
-  document.getElementById("unitSystemSelect").value = getUnitSystem();
+  syncUnitAndStepControls();
   document.getElementById("settingsDarkModeCb").checked = (state.settings.theme === "dark");
   document.getElementById("settingsTabletModeCb").checked = !!state.settings.tabletMode;
   document.getElementById("settingsWoodTexturesCb").checked = state.settings.woodTextures !== false;
   document.getElementById("settingsDefaultMinW").value = formatFractionPlain(state.settings.defaultKeeperMinW || 6);
   document.getElementById("settingsDefaultMinL").value = formatFractionPlain(state.settings.defaultKeeperMinL || 12);
-  document.getElementById("googleClientIdInput").value = state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID || "";
+  const cidEl = document.getElementById("googleClientIdInput");
+  if (cidEl) cidEl.value = state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID || "";
+  updateDriveUI();
   document.getElementById("settingsModal").classList.add("open");
 }
 
@@ -909,6 +1113,7 @@ function changeUnitSystem(newSystem) {
       ? `Metric mode active (<strong>${newSystem === "metric_mm" ? "mm" : "cm"}</strong>). Enter numeric measurements (e.g. <code>${newSystem === "metric_mm" ? "1200" : "120"}</code>). Change units in <strong>⚙ Settings</strong>.`
       : `Imperial mode active (<strong>1/${state.settings.precision}"</strong>). Enter fractions (<code>18 3/16</code>, <code>3/4</code>) or decimals. Change units in <strong>⚙ Settings</strong>.`;
   }
+  syncUnitAndStepControls();
   saveState();
   if (typeof renderAll === "function") renderAll();
 }
@@ -917,8 +1122,7 @@ function applyThemeAndModes() {
   const theme = (state.settings && state.settings.theme) || "light";
   document.documentElement.setAttribute("data-theme", theme);
   document.body.classList.toggle("tablet-mode", !!(state.settings && state.settings.tabletMode));
-  const unitSel = document.getElementById("unitSystemSelect");
-  if (unitSel) unitSel.value = getUnitSystem();
+  syncUnitAndStepControls();
   updateTestModeUI();
 }
 
@@ -1248,11 +1452,16 @@ async function connectGoogleDrive() {
     alert("Exit Tutorial / Test Mode first so you sync your real CutFlow database to Google Drive.");
     return;
   }
-  const clientId = document.getElementById("googleClientIdInput").value.trim();
+  const inpVal = document.getElementById("googleClientIdInput")?.value.trim() || "";
+  const clientId = inpVal || DEFAULT_GOOGLE_CLIENT_ID || (state.settings && state.settings.googleClientId) || "";
   const logEl = document.getElementById("driveLog");
   if (!clientId) {
-    logEl.className = "alert alert-warn";
-    logEl.textContent = "Please paste your Google OAuth Client ID first.";
+    const adv = document.getElementById("driveAdvancedDetails");
+    if (adv) adv.open = true;
+    if (logEl) {
+      logEl.className = "alert alert-warn";
+      logEl.textContent = "No Google OAuth Client ID configured yet — expand Advanced above to paste one.";
+    }
     return;
   }
   state.settings.googleClientId = clientId;
@@ -1276,6 +1485,7 @@ async function connectGoogleDrive() {
         googleAccessToken = resp.access_token;
         googleTokenExpiresAt = Date.now() + (parseInt(resp.expires_in, 10) || 3500) * 1000;
         setSyncStatus("syncing", "Checking Drive...");
+        updateDriveUI();
         logEl.className = "alert alert-success";
         logEl.textContent = "Signed in! Checking Google Drive for existing CutFlow database...";
         await loadOrInitFromDrive();
@@ -1379,6 +1589,7 @@ function disconnectGoogleDrive() {
   googleTokenExpiresAt = 0;
   driveFileId = null;
   setSyncStatus("", "Local Storage");
+  updateDriveUI();
   const logEl = document.getElementById("driveLog");
   if (logEl) {
     logEl.className = "alert alert-info";

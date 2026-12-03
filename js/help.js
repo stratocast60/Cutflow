@@ -206,7 +206,7 @@ const HELP_TOPICS = {
   },
   edgeDesignations: {
     title: "Edge Designations (S3S Straight vs. Rough)",
-    what: "Marks each of the 4 board edges as Straight/Factory, Rough/Live (1/2\" trim), Factory Trim (1/4\"), or End-Trim (1/2\").",
+    what: "Click any of the 4 edges right on the board preview (or use the dropdowns) to set Straight, Jointed, Factory Trim (1/4\"), Rough (1/2\"), Live Edge / Wane (1\"), Heavy Live Edge (1 1/2\"), or End-Trim / End Checks (1/2\" to 2\").",
     effect: "Locks the straight edge of S3S hardwood as your safe table-saw fence reference and excludes rough/wane strips from usable width.",
     example: "S3S Black Walnut defaults to Bottom = Straight (Fence Ref), Top = Rough, and Left/Right = End-Trim."
   },
@@ -411,53 +411,58 @@ const GUIDED_TOURS = {
   full_tutorial: [
     {
       view: "tab-shop", isBg: true, selector: "#shopCoreToolsGrid .saw-card:first-child",
-      title: "1 of 10 — My Shop: Saws, Units & Real Limits",
+      title: "1 of 11 — My Shop: Saws, Units & Real Limits",
       text: "Check 'Enabled' only on machines you own. Every dimension shows your active unit (in / mm / cm). Feel free to click around and test inputs before pressing Next — the walkthrough stays out of your way!"
     },
     {
       view: "tab-shop", isBg: true, selector: "#shopCoreToolsGrid .blade-rack-box",
-      title: "2 of 10 — My Shop: Blade Racks & Kerf Math",
+      title: "2 of 11 — My Shop: Blade Racks & Kerf Math",
       text: "Click '+ Add Blade' on any saw to add your blades (e.g. 24T Rip at 1/8\" kerf, 80T Fine Finish at 3/32\"). CutFlow auto-selects the right blade per material, applies its exact kerf, and minimizes blade swaps."
     },
     {
       view: "tab-shop", isBg: true, selector: "#shopOptionalToolsWrap", openOptionalTools: true,
-      title: "3 of 10 — Additional Tools & Router Bit Rack",
+      title: "3 of 11 — Additional Tools & Router Bit Rack",
       text: "Optional machines live here — including your Router (with a multi-bit Router Bit Rack for flush-trim, roundover, dado & chamfer bits), Hand Finish Tools, Crosscut Sled, Circular Saw, and Drum Sander."
     },
     {
       view: "tab-inventory", isBg: true, selector: "#stockLocationsCard",
-      title: "4 of 10 — Stock Manager: Storage Locations",
+      title: "4 of 11 — Stock Manager: Storage Locations",
       text: "Add your shop's racks, carts, and bins here. Click any location card anytime to inspect everything stored in that spot (count, BF, sheets) or click '+ Add Stock Here'."
     },
     {
       view: "tab-inventory", isBg: true, selector: "#stCatalogSelect", openStockModalDemo: true,
-      title: "5 of 10 — Adding Stock: Catalog, Grain Style & Angle",
+      title: "5 of 11 — Adding Stock: Catalog, Grain Style & Angle",
       text: "Pick Stock Type first, then choose from the Material Catalog. Length (⇄) is ALWAYS with the grain; Width (⇅) is ACROSS grain. Try switching Grain Style (Cathedral, Quartersawn, Curly) or tilting Grain Angle (°)!"
     },
     {
       view: "tab-inventory", isBg: true, selector: "#stInclusionsWrap", openStockModalDemo: true,
-      title: "6 of 10 — Adding Stock: Select vs. Draw Inclusions",
+      title: "6 of 11 — Adding Stock: Select vs. Draw Inclusions",
       text: "The board starts in Select/Edit mode so you can click edges (Top/Bottom/Left/Right) to toggle Straight/Rough/Trim or drag existing inclusions. Click '+ Draw Inclusion on Board' only when ready to draw a new one."
     },
     {
       view: "tab-project", isBg: false, projectId: "tut_shelf", selector: "#shoppingListCard",
-      title: "7 of 10 — Step 1 (Wall Shelf): Shortage, Print & Phone",
+      title: "7 of 11 — Step 1 (Wall Shelf): Shortage, Print & Phone",
       text: "The Wall Shelf's Laminate top is intentionally missing to demo the Shopping List. Click '🖨 Print List' or '📱 Send to Phone' (QR/Copy/Email/SMS), or click '✓ Bought It' to open the full Add Stock screen!"
     },
     {
       view: "tab-diagrams", isBg: false, projectId: "tut_box", selector: "#acceptLayoutBtn",
-      title: "8 of 10 — Step 2 (Hardwood Box): Snap, Edit/Swap & Remnants",
+      title: "8 of 11 — Step 2 (Hardwood Box): Snap, Edit/Swap & Remnants",
       text: "On the 1/2\" Cherry Box: drag parts with magnetic snapping, drag/click inclusions to edit them, click any green/gray remnant to toggle Keeper ↔ Scrap, or use Edit/Swap Stock on any board. Click 'Accept Cut Layout' to unlock Cut List."
     },
     {
       view: "tab-production", isBg: false, projectId: "tut_cabinet", resumeProdDemo: true, selector: "#prodWorkbenchTrayCard",
-      title: "9 of 10 — Steps 3 & 4 (2-Drawer Cabinet): Piece-in-Hand",
+      title: "9 of 11 — Steps 3 & 4 (2-Drawer Cabinet): Piece-in-Hand",
       text: "Production Mode zooms into ONLY the Piece-in-Hand, only asks you to Label Finished Pieces & Keeper Offcuts (with optional '✎ Edit Offcut Info'), and supports multi-piece Salvage on 'Oops / Mistake'."
     },
     {
       view: "tab-finished", isBg: false, projectId: "tut_cabinet", selector: "#tab-finished .card",
-      title: "10 of 10 — Step 5: Finished Goods & Send Back to Workflow",
+      title: "10 of 11 — Step 5: Finished Goods & Send Back to Workflow",
       text: "Every cut piece lands in Finished Goods. If you spot damage later during sanding or assembly, click 'Send Back to Workflow' to log multi-piece salvage and either replace from stock, regenerate Cut Layout, or add to your Shopping List!"
+    },
+    {
+      view: "tab-project", isBg: false, selector: "#settingsModal .modal", openSettingsModalDemo: true,
+      title: "11 of 11 — ⚙ Settings: Units, Steppers, Display & Cloud Sync",
+      text: "Customize Dark Mode, Shop Tablet Mode (bigger touch targets), Wood Grain Textures, default Keeper Offcut minimums, Backup/Restore (.json), and one-click Google Drive Cloud Sync. You can also switch Units and Stepper Increments anytime from the top header!"
     }
   ],
   shop: [
@@ -483,6 +488,7 @@ const GUIDED_TOURS = {
 let activeTourKey = null;
 let activeTourIdx = 0;
 let tourOpenedStockModal = false;
+let tourOpenedSettingsModal = false;
 
 function startGuidedTour(tourKey) {
   closeHelpModal();
@@ -523,10 +529,14 @@ function renderTourStep() {
     }
   }
 
-  // Close demo stock modal if leaving a modal step
+  // Close demo stock/settings modals if leaving a modal step
   if (!step.openStockModalDemo && tourOpenedStockModal) {
     if (typeof closeStockModal === "function") closeStockModal();
     tourOpenedStockModal = false;
+  }
+  if (!step.openSettingsModalDemo && tourOpenedSettingsModal) {
+    if (typeof closeSettingsModal === "function") closeSettingsModal();
+    tourOpenedSettingsModal = false;
   }
 
   // Navigate to the right background view or workflow step
@@ -546,6 +556,14 @@ function renderTourStep() {
     if (modal && !modal.classList.contains("open") && typeof openStockModal === "function") {
       openStockModal();
       tourOpenedStockModal = true;
+    }
+  }
+
+  if (step.openSettingsModalDemo) {
+    const modal = document.getElementById("settingsModal");
+    if (modal && !modal.classList.contains("open") && typeof openSettingsModal === "function") {
+      openSettingsModal();
+      tourOpenedSettingsModal = true;
     }
   }
 
@@ -594,6 +612,10 @@ function endGuidedTour() {
   if (tourOpenedStockModal && typeof closeStockModal === "function") {
     closeStockModal();
     tourOpenedStockModal = false;
+  }
+  if (tourOpenedSettingsModal && typeof closeSettingsModal === "function") {
+    closeSettingsModal();
+    tourOpenedSettingsModal = false;
   }
   activeTourKey = null;
   const bd = document.getElementById("tourBackdrop");

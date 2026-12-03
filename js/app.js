@@ -116,8 +116,7 @@ function updateWorkflowBarUI() {
 // =========================================================================
 function renderAll() {
   const proj = getActiveProject();
-  const unitSel = document.getElementById("unitSystemSelect");
-  if (unitSel) unitSel.value = getUnitSystem();
+  if (typeof syncUnitAndStepControls === "function") syncUnitAndStepControls();
   updateTestModeUI();
   renderProjectSwitcher();
   updateWorkflowBarUI();
@@ -1563,8 +1562,11 @@ function renderInventory() {
     const resProj = b.reservedForProjectId ? state.projects.find(p => p.id === b.reservedForProjectId) : null;
     const matMeta = getMaterialMeta(b.species, b.stockType);
     const edgeDesc = [];
-    if (b.edges?.top === "rough" || b.edges?.bottom === "rough") edgeDesc.push("Rough Edge");
-    if (b.edges?.left === "endtrim" || b.edges?.right === "endtrim") edgeDesc.push("End-Trim");
+    if (isRoughLikeEdge(b.edges?.top) || isRoughLikeEdge(b.edges?.bottom)) {
+      const isLive = b.edges?.top === "live" || b.edges?.bottom === "live" || b.edges?.top === "live_heavy" || b.edges?.bottom === "live_heavy";
+      edgeDesc.push(isLive ? "Live Edge" : "Rough Edge");
+    }
+    if (getEdgeTrim(b.edges?.left) > 0 || getEdgeTrim(b.edges?.right) > 0) edgeDesc.push("End-Trim");
 
     const dimHtml = b.stockType === "banding"
       ? `${formatFraction(b.width)} wide × <strong>${formatLinearLength(b.length)}</strong>`
@@ -1746,7 +1748,7 @@ function setStockModalDrawModeUI(on) {
   if (hint) {
     hint.innerHTML = stockModalDrawMode
       ? `<strong>Draw Mode Active:</strong> Click and drag directly on the board image to draw a new inclusion zone. Click <strong>Done</strong> when finished to return to Select Mode.`
-      : `<strong>Select / Edit Mode:</strong> Click any board edge label (Top/Bottom/Left/Right) to cycle Straight / Rough / Trim, or drag an existing inclusion. Click <strong>+ Draw Inclusion on Board</strong> to draw a new one.`;
+      : `<strong>Select / Edit Mode:</strong> Click any of the 4 board edges to pick its Edge Profile, drag an inclusion center to move it, or drag its corner handles to resize it. Click <strong>+ Draw Inclusion on Board</strong> to draw a new one.`;
   }
 }
 
@@ -1993,26 +1995,53 @@ function attachStockModalSvgEvents() {
 
   svg.querySelectorAll(".ka-drag-rect").forEach(g => {
     const idx = parseInt(g.dataset.kaIdx, 10);
-    let dragging = false, offX = 0, offY = 0;
+    let mode = null, offX = 0, offY = 0;
+
+    const updateModalKaVisual = (ka) => {
+      const rx = pad + ka.x * scale, ry = topY + (bWid - (ka.y + ka.h)) * scale;
+      const rw = Math.max(4, ka.w * scale), rh = Math.max(4, ka.h * scale);
+      const rEl = g.querySelector(".ka-body-rect"), tEl = g.querySelector(".ka-body-text");
+      if (rEl) { rEl.setAttribute("x", rx); rEl.setAttribute("y", ry); rEl.setAttribute("width", rw); rEl.setAttribute("height", rh); }
+      if (tEl) { tEl.setAttribute("x", rx + rw / 2); tEl.setAttribute("y", ry + rh / 2 + 3); }
+      const hNW = g.querySelector('[data-corner="nw"]'), hNE = g.querySelector('[data-corner="ne"]');
+      const hSW = g.querySelector('[data-corner="sw"]'), hSE = g.querySelector('[data-corner="se"]');
+      if (hNW) { hNW.setAttribute("cx", rx); hNW.setAttribute("cy", ry); }
+      if (hNE) { hNE.setAttribute("cx", rx + rw); hNE.setAttribute("cy", ry); }
+      if (hSW) { hSW.setAttribute("cx", rx); hSW.setAttribute("cy", ry + rh); }
+      if (hSE) { hSE.setAttribute("cx", rx + rw); hSE.setAttribute("cy", ry + rh); }
+    };
+
     g.onpointerdown = (e) => {
       e.stopPropagation();
       const ka = modalKeepAways[idx]; if (!ka) return;
-      dragging = true;
+      const handleEl = e.target.closest(".ka-modal-handle");
+      mode = handleEl ? handleEl.dataset.corner : "move";
       const pt = toCoords(e); offX = pt.x - ka.x; offY = pt.y - ka.y;
       g.setPointerCapture(e.pointerId);
     };
     g.onpointermove = (e) => {
-      if (!dragging) return;
+      if (!mode) return;
       const ka = modalKeepAways[idx]; if (!ka) return;
       const pt = toCoords(e);
-      ka.x = snapVal(Math.max(0, Math.min(bLen - ka.w, pt.x - offX)));
-      ka.y = snapVal(Math.max(0, Math.min(bWid - ka.h, pt.y - offY)));
-      const rx = pad + ka.x * scale, ry = topY + (bWid - (ka.y + ka.h)) * scale;
-      const rEl = g.querySelector("rect"), tEl = g.querySelector("text");
-      if (rEl) { rEl.setAttribute("x", rx); rEl.setAttribute("y", ry); }
-      if (tEl) { tEl.setAttribute("x", rx + (ka.w * scale) / 2); tEl.setAttribute("y", ry + (ka.h * scale) / 2 + 3); }
+      const minSz = 0.25;
+      if (mode === "move") {
+        ka.x = snapVal(Math.max(0, Math.min(bLen - ka.w, pt.x - offX)));
+        ka.y = snapVal(Math.max(0, Math.min(bWid - ka.h, pt.y - offY)));
+      } else {
+        let x1 = ka.x, x2 = ka.x + ka.w, y1 = ka.y, y2 = ka.y + ka.h;
+        const cx = Math.max(0, Math.min(bLen, pt.x));
+        const cy = Math.max(0, Math.min(bWid, pt.y));
+        if (mode === "nw" || mode === "sw") x1 = Math.min(x2 - minSz, cx);
+        if (mode === "ne" || mode === "se") x2 = Math.max(x1 + minSz, cx);
+        if (mode === "nw" || mode === "ne") y2 = Math.max(y1 + minSz, cy);
+        if (mode === "sw" || mode === "se") y1 = Math.min(y2 - minSz, cy);
+        ka.x = snapVal(x1); ka.y = snapVal(y1);
+        ka.w = Math.max(minSz, snapVal(x2 - x1));
+        ka.h = Math.max(minSz, snapVal(y2 - y1));
+      }
+      updateModalKaVisual(ka);
     };
-    g.onpointerup = () => { if (!dragging) return; dragging = false; renderModalKeepAways(); renderStockModalPreview(); };
+    g.onpointerup = () => { if (!mode) return; mode = null; renderModalKeepAways(); renderStockModalPreview(); };
   });
 
   let startPt = null, previewRect = null;

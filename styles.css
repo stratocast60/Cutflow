@@ -204,6 +204,16 @@ code {
   flex-shrink: 0;
 }
 
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+  display: block;
+}
+
 .brand h1 {
   margin: 0;
   font-size: 17px;
@@ -1415,6 +1425,106 @@ html[data-theme="dark"] .board-conflict-list {
 }
 @media (max-width: 720px) {
   .salvage-row { grid-template-columns: 1fr 1fr; }
+}
+
+
+/* =========================================================================
+   v2.2.1 POLISH: TOP-BAR UNITS + INCREMENT, DIM STEPPERS, EDGE HIT ZONES, RESIZE HANDLES
+   ========================================================================= */
+.header-units-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+.header-units-pill select {
+  width: auto;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.header-units-pill select:focus {
+  border-color: var(--primary);
+}
+
+.dim-stepper-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  width: 100%;
+}
+.dim-stepper-wrap > input.dim-input {
+  padding-right: 26px;
+  width: 100%;
+}
+.dim-stepper-btns {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
+  width: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.dim-step-btn {
+  flex: 1;
+  border: none;
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 8.5px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  transition: background 0.1s, color 0.1s;
+}
+.dim-step-btn:hover {
+  background: var(--primary);
+  color: #fff;
+}
+body.tablet-mode .dim-stepper-wrap > input.dim-input {
+  padding-right: 34px;
+}
+body.tablet-mode .dim-stepper-btns {
+  width: 30px;
+}
+body.tablet-mode .dim-step-btn {
+  font-size: 11px;
+}
+
+.edge-hit-band {
+  cursor: pointer;
+  fill: transparent;
+  transition: fill 0.12s, stroke 0.12s;
+}
+.edge-hit-band:hover {
+  fill: rgba(37, 99, 235, 0.22);
+  stroke: #2563eb;
+  stroke-width: 1.4;
+}
+
+.ka-resize-handle {
+  fill: #ffffff;
+  stroke: #1e293b;
+  stroke-width: 1.4;
+  transition: r 0.1s, fill 0.1s;
+}
+.ka-resize-handle:hover {
+  fill: #2563eb;
+  stroke: #ffffff;
 }
 
 /* =========================================================================

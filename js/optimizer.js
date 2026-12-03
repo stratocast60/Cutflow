@@ -968,7 +968,7 @@ function recomputeCutsAndOffcuts() {
       surfacing: b.surfacing
     });
 
-    const hasRoughEdge = b.edges.top === "rough" || b.edges.bottom === "rough";
+    const hasRoughEdge = isRoughLikeEdge(b.edges.top) || isRoughLikeEdge(b.edges.bottom);
     if (hasRoughEdge && b.stockType === "solid") {
       const useJointer = state.shop.jointer.enabled && b.thickness <= state.shop.jointer.maxWidth;
       const toolName = useJointer ? (state.shop.jointer.name || "Jointer") : (state.shop.tableSaw.name || "Table Saw");
